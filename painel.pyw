@@ -56,7 +56,10 @@ def subir():
 def janela():
     nav = next((n for n in NAVEGADORES if Path(n).exists()), None)
     if nav:
-        subprocess.Popen([nav, f"--app={URL}", "--window-size=1440,900"], creationflags=SOLTO)
+        # GPU dedicada: sem isso o Chrome do notebook desenha na Intel (45 ms/quadro no 4D do trem, contra 7 ms na RTX).
+        # O flag só vale ao subir o processo, por isso o perfil próprio: com o Chrome do usuário aberto ele seria ignorado.
+        subprocess.Popen([nav, f"--app={URL}", "--window-size=1440,900", "--force_high_performance_gpu",
+                          f"--user-data-dir={DATA / 'janela_chrome'}"], creationflags=SOLTO)
     else:
         webbrowser.open(URL)
 
