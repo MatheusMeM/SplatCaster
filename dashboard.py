@@ -576,7 +576,36 @@ def fila_ler():
 def fila_gravar(jobs):
     ativos = [j for j in jobs if j["status"] in ("na_fila", "rodando")]
     fim = [j for j in jobs if j["status"] not in ("na_fila", "rodando")][-30:]  # histórico curto
-    FILA.write_text(json.dumps(sorted(ativos + fim, key=lambda j: j["criado"]), ensure_ascii=False, indent=1), encoding="utf8")
+    FILA.write_text(json.dumps(sorted(ativos + fim, key=ordem), ensure_ascii=False, indent=1), encoding="utf8")
+
+
+ordem = lambda j: j.get("ordem", j["criado"])  # noqa: E731  "ordem" só existe depois de o usuário reordenar
+pausa_arq = lambda: R.ROOT / "fila.pausa"  # noqa: E731  arquivo existe = fila pausada (sobrevive a reinício do servidor)
+
+
+def fila_ordem(ids):
+    """Nova ordem dos itens na fila: ids vêm primeiro, na ordem dada; os outros seguem na ordem de antes.
+    As chaves de ordem são as mesmas de antes, redistribuídas: quem já roda não muda de lugar."""
+    with _lock_fila:
+        jobs = fila_ler()
+        esp = sorted((j for j in jobs if j["status"] == "na_fila"), key=ordem)
+        por_id = {j["id"]: j for j in esp}
+        if fora := [i for i in ids if i not in por_id]:
+            raise RuntimeError(f"fora da fila: {', '.join(fora)}")
+        nova = [por_id[i] for i in dict.fromkeys(ids)] + [j for j in esp if j["id"] not in ids]
+        for j, k in zip(nova, sorted(ordem(j) for j in esp)):
+            j["ordem"] = k
+        fila_gravar(jobs)
+    return dict(ok=True, ids=[j["id"] for j in nova])
+
+
+def fila_pausar(on):
+    """Pausada: o que já roda termina, nada novo começa."""
+    if on:
+        pausa_arq().touch()
+    else:
+        pausa_arq().unlink(missing_ok=True)
+    return dict(pausada=pausa_arq().exists())
 
 
 def job_por_cena():
@@ -816,6 +845,13 @@ def fila_passo():
                 mudou = True
         if mudou:
             fila_gravar(jobs)  # ocupada() lê o arquivo: o job concluído não pode segurar a cena neste mesmo passo
+        if pausa_arq().exists():
+            for j in jobs:
+                if j["status"] == "na_fila" and j.get("espera") != "fila pausada":
+                    j["espera"], mudou = "fila pausada", True
+            if mudou:
+                fila_gravar(jobs)
+            return
         nossos = {j["pid"] for j in jobs if j["status"] == "rodando"}
         for etapa in ETAPAS:
             if any(j["status"] == "rodando" and j["etapa"] == etapa for j in jobs):
@@ -1151,7 +1187,7 @@ def controle():
     hist = [j for j in jobs if j["status"] not in ("na_fila", "rodando")][-12:][::-1]
     return dict(agora=agora, faixas=faixas, fim=max((i["fim"] for i in todos), default=None),
                 ultimo=max(todos, key=lambda i: i["fim"], default=None), historico=hist,
-                tipico=dict(treino=round(tip[0])), cenas=scenes_json())
+                tipico=dict(treino=round(tip[0])), cenas=scenes_json(), pausada=pausa_arq().exists())
 
 
 def sparse_txt(d):
@@ -1344,7 +1380,8 @@ class H(SimpleHTTPRequestHandler):
             if u.path == "/api/agora":  # barra de status do app: GPU, processos e fila (cache de 8 s em plano.agora)
                 jobs = fila_ler()
                 return self.send_json(plano.agora() | dict(trava=R.gpu_lock().exists(), fila_rodando=sum(j["status"] == "rodando" for j in jobs),
-                                                           fila_espera=sum(j["status"] == "na_fila" for j in jobs)))
+                                                           fila_espera=sum(j["status"] == "na_fila" for j in jobs),
+                                                           pausada=pausa_arq().exists()))
             if u.path == "/api/plano":
                 return self.send_json(plano.plano_json())
             if u.path == "/api/doc":
@@ -1392,6 +1429,10 @@ class H(SimpleHTTPRequestHandler):
                 return self.send_json(salvar_presets(json.loads(body or b"[]")))
             if u.path == "/api/modelos/baixar":  # o usuário confirmou na página (~50 MB do GitHub)
                 return self.send_json(baixar_onnx(onnx_faltando(q["preset"])))
+            if u.path == "/api/fila/ordem":
+                return self.send_json(fila_ordem(json.loads(body or b"{}").get("ids") or []))
+            if u.path == "/api/fila/pausa":
+                return self.send_json(fila_pausar(q.get("on") == "1"))
             if u.path == "/api/fila/cancelar":
                 return self.send_json(cancelar(q["id"]))
             if u.path == "/api/splat_repair":  # abre o splat do visualizador no Splat Repair

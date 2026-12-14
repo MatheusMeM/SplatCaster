@@ -143,6 +143,30 @@ try:
     R.gpu_lock().rmdir()
     assert R.gpu_lock() == TMP / ".gpu_lock"
 
+    # ordem: o usuário reordena a fila; fila_passo e controle seguem a ordem nova
+    t0 = time.time()
+    D.fila_gravar([dict(id=i, g="tst", n="cena_u", etapa="colmap", status="na_fila", criado=t0 + k) for k, i in enumerate("ABC")])
+    assert D.fila_ordem(["C"])["ids"] == ["C", "A", "B"]
+    assert [j["id"] for j in D.fila_ler()] == ["C", "A", "B"]
+    D.fila_ordem(["B", "A"])
+    assert [j["id"] for j in D.fila_ler()] == ["B", "A", "C"]
+    assert "fora da fila" in erro(D.fila_ordem, ["Z"])
+    # pausa: nada novo começa; o que roda termina e é concluído; despausar volta a iniciar
+    PROCS.clear()
+    D.fila_pausar(True)
+    D.fila_passo()
+    assert all(j["status"] == "na_fila" and j["espera"] == "fila pausada" for j in D.fila_ler())
+    D.fila_pausar(False)
+    D.fila_passo()
+    js = D.fila_ler()
+    assert js[0]["id"] == "B" and js[0]["status"] == "rodando" and js[1]["status"] == "na_fila", js
+    D.fila_pausar(True)
+    morre(js[0]); D.fila_passo()
+    js = D.fila_ler()
+    assert next(j for j in js if j["id"] == "B")["status"] != "rodando" and all(j["status"] != "rodando" for j in js), js
+    D.fila_pausar(False)
+    assert not D.pausa_arq().exists()
+
     # presets: nome vira pasta, só a-z0-9_
     D.R.PRESETS = TMP / "presets.json"
     assert "nome inválido" in erro(D.salvar_presets, [dict(nome="..\\x")], tipo=ValueError)
