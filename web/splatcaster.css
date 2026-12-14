@@ -238,7 +238,7 @@ h2{font:500 18px/1.2 var(--display);margin:0}
  .prog .grande{font-size:34px}
  .fq,.sbg,.lic,.ajg{grid-template-columns:minmax(0,1fr)} .sbg .card{grid-column:auto!important}
  .tl2 .tr i{font-size:10px;padding:0 6px}
- .jq .hdl,.jq .who{display:none} .hq .sub,.hq .lbl{display:none} .hq .lk{min-width:0}
+ .jq .hdl,.jq .who,.jq .th{display:none} .hq .sub,.hq .lbl{display:none} .hq .lk{min-width:0}
  .esq .pb{width:60px} .lc{min-height:0} .watch{flex-wrap:wrap} .watch .sub{margin-left:0}
 
  .ln{grid-template-columns:56px minmax(0,1fr) auto;padding:10px 12px;gap:12px}
@@ -290,7 +290,7 @@ input.inp{background:transparent;color:var(--fg);outline:0;width:100%}
 .tr{height:auto;display:flex;flex-direction:column;gap:6px}
 .tr div{position:relative;height:30px}
 .jq .xx,.hq .lk a{cursor:pointer} .jq .xx:hover{color:var(--err)}
-.jq[draggable] .hdl{cursor:grab} .jq.arr{opacity:.45} .jq .mv{width:22px;color:var(--label);font-size:10px;cursor:pointer;text-align:center} .jq .mv:hover{color:var(--pri)} span.mv{cursor:default}
+.jq .nm b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .jq[draggable] .hdl{cursor:grab} .jq.arr{opacity:.45} .jq .mv{width:22px;color:var(--label);font-size:10px;cursor:pointer;text-align:center} .jq .mv:hover{color:var(--pri)} span.mv{cursor:default}
 .vazio{color:var(--label);padding:24px;text-align:center;border:1px dashed var(--l18);border-radius:12px}
 .lg2{cursor:pointer;width:100%;text-align:left}
 .docs a{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--l10);font-size:13.5px}
