@@ -172,9 +172,14 @@ def handle(headers, body, D):
         nome, args = p.get("name"), p.get("arguments") or {}
         if nome not in POR_NOME:
             return _erro(i, -32602, f"unknown tool: {nome}", 400 if novo else 200)
+        falta = [k for k in POR_NOME[nome][3].get("required", []) if k not in args]
         try:
+            if falta:
+                raise ValueError(f"missing argument: {', '.join(falta)}")
             r, erro = POR_NOME[nome][4](D, args), None
-        except (KeyError, ValueError, RuntimeError, TypeError, StopIteration, OSError) as e:
+        except KeyError as e:  # cena, grupo ou id que não existe
+            r, erro = None, f"not found: {e}"
+        except (ValueError, RuntimeError, TypeError, StopIteration, OSError) as e:
             r, erro = None, f"{type(e).__name__}: {e}"
         registrar(_cliente[0], nome, args, erro)
         if erro:
