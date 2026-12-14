@@ -167,6 +167,20 @@ try:
     D.fila_pausar(False)
     assert not D.pausa_arq().exists()
 
+    # aviso de VRAM: função pura, números inventados
+    G = dict(mem_mb=5200, mem_total_mb=8188)
+    apps = [dict(pid=1, nome="dwm", mb=1800), dict(pid=2, nome="blender", mb=1900), dict(pid=3, nome="chrome", mb=120), dict(pid=4, nome="python", mb=2000)]
+    v = D.aviso_vram(G, apps, 6000, nossos={4})
+    assert v["livre_mb"] == 2988 and [x["nome"] for x in v["apps"]] == ["blender"], v  # sem sistema, sem o nosso, sem o pequeno
+    assert D.aviso_vram(dict(mem_mb=1900, mem_total_mb=8188), apps, 6000) is None
+    assert D.aviso_vram(None, apps, 6000) is None
+    D.vram_apps = lambda: apps
+    D.fila_gravar([dict(id="V", g="tst", n="cena_u", etapa="lichtfeld", status="na_fila", criado=time.time())])
+    assert D.aviso_vram_fila(G)["n"] == "cena_u"
+    D.fila_gravar([dict(id="V", g="tst", n="cena_u", etapa="lichtfeld", status="rodando", pid=4, criado=time.time())])
+    assert D.aviso_vram_fila(G) is None  # treino nosso rodando: a VRAM ocupada é dele
+    D.fila_gravar([])
+
     # presets: nome vira pasta, só a-z0-9_
     D.R.PRESETS = TMP / "presets.json"
     assert "nome inválido" in erro(D.salvar_presets, [dict(nome="..\\x")], tipo=ValueError)

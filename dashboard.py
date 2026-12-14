@@ -726,6 +726,57 @@ def gpu_ocupada(procs, nossos):
     return None
 
 
+# ---------------------------------------------------------------- aviso de VRAM antes do próximo treino
+VRAM_JOB_MB = int(R.CFG.get("vram_job_mb") or 6000)  # assumindo ~6 GB para um treino LichtFeld de 7k (config "vram_job_mb")
+VRAM_SISTEMA = {"dwm", "csrss", "system", "idle", "explorer", "searchhost", "startmenuexperiencehost", "shellexperiencehost", "textinputhost"}
+PS_VRAM = ("(Get-Counter '\\GPU Process Memory(*)\\Dedicated Usage' -ErrorAction SilentlyContinue).CounterSamples | "
+           "Where-Object CookedValue -gt 50MB | ForEach-Object { if ($_.InstanceName -match 'pid_(\\d+)_') { $i = [int]$matches[1]; "
+           "\"$i`t$((Get-Process -Id $i -ErrorAction SilentlyContinue).ProcessName)`t$([int]($_.CookedValue / 1MB))\" } }")
+_vram_cache = [0.0, []]
+
+
+def vram_apps():
+    """[{pid, nome, mb}] da VRAM dedicada por processo (contador do Windows; o nvidia-smi dá N/A no WDDM). Cache de 15 s."""
+    if time.time() - _vram_cache[0] < 15:
+        return _vram_cache[1]
+    soma = {}
+    try:
+        r = subprocess.run(["powershell", "-NoProfile", "-Command", PS_VRAM], capture_output=True, text=True, errors="replace",
+                           timeout=20, creationflags=R.NW)
+        for l in r.stdout.splitlines():
+            pid, nome, mb = (l.split("\t") + ["", ""])[:3]
+            if pid.isdigit() and mb.isdigit():
+                a = soma.setdefault(int(pid), dict(pid=int(pid), nome=nome or "?", mb=0))
+                a["mb"] += int(mb)
+    except (OSError, subprocess.SubprocessError):
+        pass
+    _vram_cache[:] = [time.time(), sorted(soma.values(), key=lambda a: -a["mb"])]
+    return _vram_cache[1]
+
+
+def aviso_vram(gpu, apps, precisa_mb, nossos=()):
+    """None ou {livre_mb, precisa_mb, apps}: a VRAM livre não cabe o próximo treino. Só avisa; a fila não espera por isso."""
+    if not gpu or not gpu.get("mem_total_mb"):
+        return None
+    livre = gpu["mem_total_mb"] - gpu["mem_mb"]
+    if livre >= precisa_mb:
+        return None
+    apps = apps() if callable(apps) else apps  # o contador do Windows custa ~2 s: só quando falta VRAM
+    outros = [dict(nome=a["nome"], mb=a["mb"]) for a in apps
+              if a["pid"] not in nossos and a["nome"].lower() not in VRAM_SISTEMA and a["mb"] >= 300]
+    return dict(livre_mb=livre, precisa_mb=precisa_mb, apps=outros[:4])
+
+
+def aviso_vram_fila(gpu):
+    """Aviso para o próximo job de GPU da fila, se nenhum treino nosso roda agora (aí a VRAM ocupada é nossa)."""
+    jobs = fila_ler()
+    if any(j["status"] == "rodando" and j["etapa"] in ("lichtfeld", "teste") for j in jobs):
+        return None
+    prox = next((j for j in sorted(jobs, key=ordem) if j["status"] == "na_fila" and j["etapa"] in ("lichtfeld", "teste")), None)
+    a = prox and aviso_vram(gpu, vram_apps, VRAM_JOB_MB, {j.get("pid") for j in jobs})
+    return a and a | dict(g=prox["g"], n=prox["n"], etapa=prox["etapa"], preset=prox.get("preset"))
+
+
 def rodada_de(j):
     """Cena do job: a própria cena, ou a rodada <cena>\\runs\\<preset> num teste."""
     sc = scene(j["g"], j["n"])
@@ -1381,7 +1432,7 @@ class H(SimpleHTTPRequestHandler):
                 jobs = fila_ler()
                 return self.send_json(plano.agora() | dict(trava=R.gpu_lock().exists(), fila_rodando=sum(j["status"] == "rodando" for j in jobs),
                                                            fila_espera=sum(j["status"] == "na_fila" for j in jobs),
-                                                           pausada=pausa_arq().exists()))
+                                                           pausada=pausa_arq().exists(), vram=aviso_vram_fila(plano.agora().get("gpu"))))
             if u.path == "/api/plano":
                 return self.send_json(plano.plano_json())
             if u.path == "/api/doc":
