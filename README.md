@@ -112,6 +112,7 @@ Any server with the OpenAI chat-completions API and tool calling works. **Test**
 - Every tool call goes to the agents log with the model name.
 - The settings and the API key stay in `<root>/modelo.json` on that PC. The key is never sent back to the page.
 - The model also writes the Ask answers.
+- A cloud provider receives what the model reads: project names, the queue, logs and the Ask passages. Use a local server to keep that on the PC.
 
 ## Agents (MCP)
 

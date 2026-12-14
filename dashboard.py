@@ -1583,7 +1583,7 @@ class H(SimpleHTTPRequestHandler):
         ext = p.suffix.lower()
         estudo = p.is_relative_to(ESTUDOS.resolve()) and (ext == ".ply" or ext in MIDIA_EXT)  # Drive: splat e mídia (servidor só em 127.0.0.1)
         midia = ext in MIDIA_EXT and any(p.is_relative_to(r.resolve()) for r in midia_raizes())  # estudo de mídia (00_GESTAO\painel.json)
-        if not (p.is_relative_to(R.ROOT.resolve()) or estudo or midia) or not p.is_file():  # resto só sob a raiz de dados
+        if not (p.is_relative_to(R.ROOT.resolve()) or estudo or midia) or not p.is_file() or p.name == "modelo.json":  # resto só sob a raiz de dados; modelo.json tem a chave da API
             return self.send_error(403)
         tam = p.stat().st_size
         ini, fim = 0, tam - 1

@@ -245,7 +245,7 @@
  "m.testok": "O modelo respondeu em {ms} ms: {r}",
  "m.saved": "Salvo.",
  "m.listed": "Os modelos do servidor estão na lista.",
- "m.keynote": "A configuração e a chave ficam em modelo.json na pasta de dados deste PC. Ler é sempre permitido. Toda ação vai para o log abaixo.",
+ "m.keynote": "A configuração e a chave ficam em modelo.json na pasta de dados deste PC. Ler é sempre permitido. Toda ação vai para o log abaixo. Um provedor na nuvem recebe o que o modelo lê: nomes de projetos, fila e logs.",
  "m.chat": "Converse com seu modelo",
  "m.chathint": "Pergunte sobre projetos ou a fila, ou diga o que fazer.",
  "m.nomodel": "Configure um modelo primeiro.",

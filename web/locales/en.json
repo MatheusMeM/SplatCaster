@@ -245,7 +245,7 @@
  "m.testok": "The model answered in {ms} ms: {r}",
  "m.saved": "Saved.",
  "m.listed": "Models from the server are in the list.",
- "m.keynote": "Settings and key stay in modelo.json in the data folder of this PC. Reading is always allowed. Every action goes to the log below.",
+ "m.keynote": "Settings and key stay in modelo.json in the data folder of this PC. Reading is always allowed. Every action goes to the log below. A cloud provider receives what the model reads: project names, queue and logs.",
  "m.chat": "Talk to your model",
  "m.chathint": "Ask about projects or the queue, or tell it what to do.",
  "m.nomodel": "Set up a model first.",

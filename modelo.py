@@ -8,6 +8,7 @@ Every tool call goes to the agents log. The settings, API key included, stay in 
 import json
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 import mcp_server
@@ -48,6 +49,8 @@ def salvar(d):
     url = (d.get("url") or "").strip()
     if url and not url.startswith(("http://", "https://")):
         raise ValueError("the URL must start with http:// or https://")
+    if c.get("key") and urllib.parse.urlsplit(url).netloc != urllib.parse.urlsplit(c.get("url") or "").netloc:
+        c.pop("key")  # a saved key never follows the settings to another host
     c.update(url=url, model=(d.get("model") or "").strip(), pode_mudar=bool(d.get("pode_mudar")), pode_cancelar=bool(d.get("pode_cancelar")))
     if d.get("key"):
         c["key"] = d["key"].strip()
@@ -109,6 +112,8 @@ def conversar(D, historico, c=None):
     for _ in range(PASSOS):
         m = completar(c, msgs, tools)
         chamadas = m.get("tool_calls") or []
+        for i, tc in enumerate(chamadas):  # some servers leave the id out; the tool answer must name the same id
+            tc.setdefault("id", f"call_{len(msgs)}_{i}")
         if not chamadas:
             return dict(resposta=(m.get("content") or "").strip(), acoes=acoes)
         msgs.append(dict(role="assistant", content=m.get("content") or "", tool_calls=chamadas))
@@ -124,7 +129,7 @@ def conversar(D, historico, c=None):
                 r, erro = None, f"not allowed: {nome} is off in this app's settings" if nome in mcp_server.POR_NOME else f"unknown tool: {nome}"
                 mcp_server.registrar(cliente, nome, args, erro)
             acoes.append(dict(tool=nome, args=args, ok=not erro, erro=erro))
-            msgs.append(dict(role="tool", tool_call_id=tc.get("id") or nome, content=(erro or json.dumps(r, ensure_ascii=False, default=str))[:6000]))
+            msgs.append(dict(role="tool", tool_call_id=tc["id"], content=(erro or json.dumps(r, ensure_ascii=False, default=str))[:6000]))
     return dict(resposta=f"Stopped after {PASSOS} tool steps.", acoes=acoes)
 
 
@@ -154,7 +159,10 @@ if __name__ == "__main__":  # autoteste com um servidor falso compatível com Op
             pedidos.append((self.headers.get("Authorization"), d))
             nomes = {t["function"]["name"] for t in d.get("tools") or []}
             ultimo = d["messages"][-1]
-            if ultimo["role"] == "tool":
+            if ultimo["role"] == "tool":  # strict like real servers: the answer must match a call of the previous message
+                ids = {tc["id"] for tc in d["messages"][-2].get("tool_calls") or []}
+                if ultimo.get("tool_call_id") not in ids:
+                    self.send_response(400); self.end_headers(); return
                 msg = dict(role="assistant", content="done: " + ultimo["content"][:40])
             elif "pause" in ultimo["content"]:
                 msg = dict(role="assistant", content=None, tool_calls=[dict(id="c1", type="function", function=dict(name="pause_queue", arguments='{"paused": true}'))])
@@ -195,6 +203,9 @@ if __name__ == "__main__":  # autoteste com um servidor falso compatível com Op
     assert "pause_queue" in nomes and "cancel_job" not in nomes
     log = [json.loads(l) for l in mcp_server.LOG.read_text(encoding="utf8").splitlines()]
     assert [(l["cliente"], l["tool"], l["ok"]) for l in log] == [("model:a-model", "pause_queue", False), ("model:a-model", "get_queue", True), ("model:a-model", "pause_queue", True)], log
+    assert salvar(dict(url=url, model="a-model", key="k2"))["tem_chave"]
+    assert not salvar(dict(url="http://127.0.0.2:1/v1", model="a-model"))["tem_chave"]  # another host: the key does not follow
+    salvar(dict(url=url, model="a-model", key="k2"))
     assert not salvar(dict(url=url, model="a-model", apagar_chave=True))["tem_chave"]
     try:
         _http(dict(url="http://127.0.0.1:9"), "/models", timeout=3); raise AssertionError
