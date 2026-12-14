@@ -1,0 +1,7 @@
+# machine config and runtime files
+splatcaster.json
+*.pid
+__pycache__/
+*.pyc
+data/
+relatorios/

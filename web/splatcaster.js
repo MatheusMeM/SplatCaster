@@ -1,0 +1,432 @@
+// SplatCaster app shell: Projects, Queue, Methods, Knowledge, Settings.
+// Data comes from the local server (dashboard.py). Detail pages (projeto, viewer, midias, plano) stay as they are.
+(async () => {
+  const P = Painel, {esc} = P, $ = id => document.getElementById(id);
+
+  // ---- i18n: English is built in; a pack only overrides the keys it has (missing keys fall back to English)
+  const LANGS = {"en": "English", "pt-BR": "Português (Brasil)"};
+  let lang = localStorage.getItem("sc_lang") || "en";
+  if (!LANGS[lang]) lang = "en";
+  const load = l => fetch(`locales/${l}.json`).then(r => r.ok ? r.json() : {}).catch(() => ({}));
+  const EN = await load("en"), CUR = lang === "en" ? EN : await load(lang);
+  document.documentElement.lang = lang;
+  const plural = new Intl.PluralRules(lang);
+  const fmt = (x, d = 0) => new Intl.NumberFormat(lang, {minimumFractionDigits: d, maximumFractionDigits: d}).format(x);
+  function t(k, v = {}) {
+    let s = CUR[k] ?? EN[k] ?? k;
+    if (typeof s === "object") s = s[plural.select(v.n ?? 0)] ?? s.other;
+    return s.replace(/\{(\w+)\}/g, (_, x) => x === "n" ? fmt(v.n) : esc(v[x] ?? ""));
+  }
+  const hm = ts => ts ? new Intl.DateTimeFormat(lang, {hour: "2-digit", minute: "2-digit"}).format(ts * 1000) : "—";
+  const rtf = new Intl.RelativeTimeFormat(lang, {numeric: "auto"});
+  function rel(ts) {
+    if (typeof ts !== "number") return "";
+    const s = ts - Date.now() / 1000;
+    for (const [u, d] of [["year", 31536000], ["month", 2592000], ["week", 604800], ["day", 86400], ["hour", 3600], ["minute", 60]])
+      if (Math.abs(s) >= d) return rtf.format(Math.round(s / d), u);
+    return rtf.format(0, "minute");
+  }
+  const dur = s => s == null ? "—" : s < 90 ? `${Math.max(1, Math.round(s))} s` : s < 5400 ? `${Math.round(s / 60)} min` : `${fmt(s / 3600, 1)} h`;
+
+  // ---- icons (stroke, 24 px grid)
+  const I = {
+    proj: '<path d="M3 7h7l2 2h9v10H3z"/>', fila: '<path d="M4 6h16M4 12h16M4 18h10"/>',
+    met: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M17.5 14v7M14 17.5h7"/>',
+    saber: '<path d="M4 5h6a2 2 0 012 2v12a2 2 0 00-2-2H4zM20 5h-6a2 2 0 00-2 2v12a2 2 0 012-2h6z"/>',
+    cfg: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',
+    busca: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>', mais: '<path d="M12 5v14M5 12h14"/>',
+    up: '<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>',
+    cards: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+    rows: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+  };
+  const ic = k => `<svg class="i" viewBox="0 0 24 24">${I[k]}</svg>`;
+  const ROTAS = [["projects", "proj"], ["queue", "fila"], ["methods", "met"], ["knowledge", "saber"]];
+  const COR = ["#A8E05E", "#B7AED9", "#E8B25A", "#7FB7E8", "#E8837A", "#8a8680"];
+
+  // ---- data
+  let S = null, TG = {tags: {}, of: {}}, C = null, A = null, PL = null, PR = null;
+  const key = s => s.group + "/" + s.name;
+  const jobs = s => s.jobs || [];
+  const busy = s => [s.prep, s.sfm, s.train].includes("rodando") || jobs(s).some(j => j.status === "rodando");
+  const livre = s => !busy(s) && !jobs(s).length && !s.deleted && !s.externo;
+  const cenas = () => (S?.scenes || []).filter(s => !s.deleted);
+  const acha = k => (S?.scenes || []).find(s => key(s) === k);
+  function estado(s) {
+    if (busy(s)) return "running";
+    if (jobs(s).length) return "queued";
+    if (s.sfm === "fail" || s.train === "fail") return "failed";
+    if (s.train === "ok" || (s.versoes || []).length) return "ready";
+    if (s.midias) return "media";
+    if (s.sfm === "ok") return "posed";
+    return "photos";
+  }
+  const EST_CL = {running: "run", queued: "run", failed: "fail"};
+  const DOT = {running: "dot r", queued: "dot w", failed: "dot s", ready: "dot", media: "dot", posed: "dot o", photos: "dot o"};
+  const estTxt = s => {
+    const e = estado(s), j = jobs(s)[0];
+    return `<span class="${DOT[e]}"></span>${e === "running" || e === "queued" ? t("state." + e, {step: t("step." + (j?.etapa || (s.train === "rodando" ? "lichtfeld" : "colmap")))}) : t("state." + e)}`;
+  };
+  const href = s => s.externo || s.midias ? `midias.html?n=${encodeURIComponent(s.name)}` : `projeto.html?g=${encodeURIComponent(s.group)}&n=${encodeURIComponent(s.name)}`;
+  const quando = s => typeof s.mexido === "number" ? s.mexido : typeof s.criado === "number" ? s.criado : 0;
+  function splat(s) {  // default splat (or first), for the PSNR cell link
+    const vs = s.versoes || [], v = vs.find(x => x.id === s.padrao) || vs[0];
+    if (!v) return "";
+    return `viewer.html?g=${encodeURIComponent(s.group)}&n=${encodeURIComponent(s.name)}&m=splat&v=${encodeURIComponent(v.id)}${v.ply ? "&ply=" + encodeURIComponent(v.ply) : ""}`;
+  }
+  const psnr = s => {
+    const v = s.psnr != null ? `${fmt(s.psnr, 1)}<small> dB</small>` : (s.versoes || []).some(x => x.html) ? "4D" : "—", u = splat(s);
+    return u ? `<a href="${u}" title="${esc(t("open_splat"))}">${v}</a>` : v;
+  };
+  const tagsDe = s => TG.of[key(s)] || [];
+  const tg = n => `<span class="tag"><i style="background:${esc(TG.tags[n] || COR[5])}"></i>${esc(n)}</span>`;
+
+  // ---- view state
+  const V = {
+    f: localStorage.getItem("sc_f") || "all", tag: localStorage.getItem("sc_tag") || "",
+    view: localStorage.getItem("sc_view") || "rows", ord: localStorage.getItem("sc_ord") || "recent", q: "",
+  };
+  const guarda = () => { for (const k of ["f", "tag", "view", "ord"]) localStorage.setItem("sc_" + k, V[k]); };
+  const sel = new Set();
+  const rota = () => { const r = location.hash.slice(1); return [...ROTAS.map(x => x[0]), "settings"].includes(r) ? r : "projects"; };
+
+  // ---- frame
+  function moldura() {
+    const r = rota();
+    $("rail").innerHTML = `<a class="logo" href="#projects" title="SplatCaster"><img src="icone.svg" alt="SplatCaster"></a>`
+      + ROTAS.map(([k, i]) => `<a href="#${k}" class="${k === r ? "on" : ""}">${ic(i)}${t("nav." + k)}</a>`).join("")
+      + `<span class="sp"></span><a href="#settings" class="${r === "settings" ? "on" : ""}">${ic("cfg")}${t("nav.settings")}</a>`;
+    $("tabbar").innerHTML = `<a href="#projects" class="${r === "projects" ? "on" : ""}">${ic("proj")}${t("nav.projects")}</a>`
+      + `<a href="#queue" class="${r === "queue" ? "on" : ""}">${ic("fila")}${t("nav.queue")}</a>`
+      + `<button class="mais" data-novo aria-label="${esc(t("new_project"))}">${ic("mais")}</button>`
+      + `<a href="#methods" class="${r === "methods" ? "on" : ""}">${ic("met")}${t("nav.methods")}</a>`
+      + `<a href="#knowledge" class="${r === "knowledge" ? "on" : ""}">${ic("saber")}${t("nav.knowledge")}</a>`;
+    $("mt").textContent = t("nav." + r);
+    $("q").placeholder = t("search");
+    $("app").classList.toggle("sem", r !== "projects");
+    document.title = `${t("nav." + r)} · SplatCaster`;
+  }
+
+  function status() {
+    const g = A?.gpu;
+    $("sb").innerHTML = `<span><span class="dot ${A ? "" : "s"}"></span> ${A ? t("sb.server") : t("sb.offline")}</span>`
+      + (g ? `<span>${esc(g.nome.replace(/NVIDIA GeForce |Laptop GPU/g, "").trim())} <b>${g.uso} %</b></span>`
+        + `<span>VRAM <b>${fmt(g.mem_mb / 1024, 1)}/${fmt(g.mem_total_mb / 1024)} GB</b></span><span><b>${g.temp} °C</b></span>` : "")
+      + (A ? `<span>${t("sb.queue", {run: A.fila_rodando, wait: A.fila_espera})}</span>` : "")
+      + `<span style="margin-left:auto">${esc(lang.toUpperCase())}</span>`;
+  }
+
+  // ---- Projects
+  function filtrados() {
+    let L = cenas();
+    const st = {running: s => ["running", "queued"].includes(estado(s)), failed: s => estado(s) === "failed", ready: s => estado(s) === "ready"}[V.f];
+    if (st) L = L.filter(st);
+    if (V.tag) L = L.filter(s => tagsDe(s).includes(V.tag));
+    if (V.q) L = L.filter(s => `${s.titulo || ""} ${s.name} ${tagsDe(s).join(" ")}`.toLowerCase().includes(V.q));
+    const by = {recent: s => -quando(s), name: s => (s.titulo || s.name).toLowerCase(), psnr: s => -(s.psnr ?? -1)}[V.ord];
+    return [...L].sort((a, b) => { const x = by(a), y = by(b); return x < y ? -1 : x > y ? 1 : 0; });
+  }
+  function linha(s) {
+    const k = esc(key(s)), on = sel.has(key(s)) ? "on" : "", T = tagsDe(s).map(tg).join("");
+    const sub = s.midias && !(s.versoes || []).length ? t("files", {n: s.midias.reduce((a, g) => a + g.itens.length, 0)})
+      : s.frames != null ? (s.registered != null ? t("photos_reg", {reg: fmt(s.registered), n: s.frames}) : t("photos", {n: s.frames})) : "";
+    return `<div class="ln ${on}" data-href="${href(s)}" data-k="${k}"><span class="cx ${on}" data-cx role="checkbox" aria-checked="${!!on}" aria-label="${esc(t("select"))}"></span>
+      <div class="th" style="${s.thumb ? `background-image:url('${esc(s.thumb)}')` : ""}"></div>
+      <div class="nm"><a href="${href(s)}"><b title="${esc(s.titulo || s.name)}">${esc(s.titulo || s.name)}</b></a><small>${sub}</small><div class="tags m">${T}</div></div>
+      <div class="tags d">${T}</div><div class="es ${EST_CL[estado(s)] || ""}">${estTxt(s)}</div><div class="ps">${psnr(s)}</div><div class="al">${rel(quando(s))}</div></div>`;
+  }
+  function card(s) {
+    const k = esc(key(s)), on = sel.has(key(s)) ? "on" : "";
+    return `<div class="cd ${on}" data-href="${href(s)}" data-k="${k}"><div class="im" style="${s.thumb ? `background-image:url('${esc(s.thumb)}')` : ""}">
+      <span class="es ${EST_CL[estado(s)] || ""}">${estTxt(s)}</span><span class="cx ${on}" data-cx role="checkbox" aria-checked="${!!on}" aria-label="${esc(t("select"))}"></span></div>
+      <div class="bd"><div class="l1"><a href="${href(s)}" style="min-width:0;display:flex"><b title="${esc(s.titulo || s.name)}">${esc(s.titulo || s.name)}</b></a><span class="ps">${psnr(s)}</span></div><div class="tags">${tagsDe(s).map(tg).join("")}</div></div></div>`;
+  }
+  function projetos() {
+    if (!S) return `<div class="hd"><div><h1>${t("nav.projects")}</h1></div></div><div class="vazio">${t("loading")}</div>`;
+    const L = cenas(), vis = filtrados(), n = st => L.filter(s => st.includes(estado(s))).length;
+    const cont = {}; for (const s of L) for (const x of tagsDe(s)) cont[x] = (cont[x] || 0) + 1;
+    if (V.tag && !TG.tags[V.tag]) V.tag = "";
+    const chip = (f, txt, c) => `<button class="${V.f === f ? "on" : ""}" data-f="${f}">${txt} <i>${fmt(c)}</i></button>`;
+    const flt = chip("all", t("f.all"), L.length) + chip("running", t("f.running"), n(["running", "queued"]))
+      + chip("failed", t("f.failed"), n(["failed"])) + chip("ready", t("f.ready"), n(["ready"])) + `<b class="sep"></b>`
+      + Object.entries(TG.tags).map(([x, c]) => `<button class="tg2 ${V.tag === x ? "on" : ""}" data-tag="${esc(x)}"><i style="background:${esc(c)}"></i>${esc(x)} <i class="n">${fmt(cont[x] || 0)}</i></button>`).join("")
+      + `<button class="mtag" data-gtags>${Object.keys(TG.tags).length ? t("tags.manage") : t("tags.first")}</button>`;
+    const lista = !vis.length ? `<div class="vazio">${L.length ? t("empty.filter") : t("empty.none")}</div>`
+      : V.view === "cards" ? `<div class="cds">${vis.map(card).join("")}</div>`
+      : `<div class="rows"><div class="ln h"><span></span><span></span><span class="lbl">${t("col.project")}</span><span class="lbl">${t("col.tags")}</span><span class="lbl">${t("col.state")}</span><span class="lbl" style="text-align:right">PSNR</span><span class="lbl" style="text-align:right">${t("col.changed")}</span></div>${vis.map(linha).join("")}</div>`;
+    return `<div class="hd"><div><span class="lbl">${t("proj.summary", {n: L.length, ready: fmt(n(["ready"]))})}</span><h1>${t("nav.projects")}</h1></div>
+      <div class="r"><button class="b p" data-novo>${ic("mais")}${t("new_project")}</button></div></div>
+      <div class="tb"><div class="flt">${flt}</div><div class="vw"><select class="ord" id="ord" aria-label="${esc(t("sort"))}">
+        ${["recent", "name", "psnr"].map(o => `<option value="${o}" ${V.ord === o ? "selected" : ""}>${t("sort." + o)}</option>`).join("")}</select>
+        <span class="seg"><a href="#projects" data-view="cards" class="${V.view === "cards" ? "on" : ""}">${ic("cards")}${t("view.cards")}</a><a href="#projects" data-view="rows" class="${V.view === "rows" ? "on" : ""}">${ic("rows")}${t("view.rows")}</a></span></div></div>
+      ${lista}`;
+  }
+  function selbar() {
+    const L = [...sel].map(acha).filter(Boolean);
+    $("selb").hidden = !L.length;
+    if (!L.length) return;
+    $("selb").innerHTML = `<b>${t("sel.n", {n: L.length})}</b><button class="b sm" data-ptags>${t("sel.tags")}</button>
+      <button class="b sm" data-run ${L.some(s => livre(s) && s.frames >= 3) ? "" : "disabled"}>${t("sel.run")}</button>
+      <button class="b sm" data-del ${L.some(livre) ? "" : "disabled"}>${t("sel.delete")}</button><button class="x" data-limpa aria-label="${esc(t("close"))}">✕</button>`;
+  }
+
+  // ---- Now column (Projects, desktop)
+  function agora() {
+    if (rota() !== "projects") return "";
+    const T = C ? Object.values(C.faixas).flat() : [], R = T.filter(i => i.status === "rodando"), W = T.filter(i => i.status !== "rodando"), g = A?.gpu;
+    return (R.length ? R.map(i => `<div class="card job"><div class="kv"><span class="lbl">${t("q.running")}</span><span class="pill ok"><span class="dot r"></span>${t("step." + i.etapa)}${i.frac != null ? " " + fmt(100 * i.frac) + " %" : ""}</span></div>
+        <b class="t">${esc(i.titulo)}</b><div class="pb"><i style="width:${Math.round(100 * (i.frac || 0))}%"></i></div>
+        <div class="kv"><span>${esc(i.passo || t("q.starting"))}</span><span>${t("q.ends")} <b>${hm(i.fim)}</b></span></div></div>`).join("")
+      : `<div class="card"><span class="lbl">${t("q.running")}</span><div class="sub" style="margin-top:8px">${C ? t("q.idle") : t("loading")}</div></div>`)
+      + (g ? `<div class="gpu"><div><span class="lbl">GPU</span><b>${g.uso}%</b></div><div><span class="lbl">VRAM</span><b>${fmt(g.mem_mb / 1024, 1)}</b></div><div><span class="lbl">${t("temp")}</span><b>${g.temp}°</b></div></div>` : "")
+      + (W.length ? `<span class="lbl">${t("q.next")} · ${fmt(W.length)}</span><div class="feed">${W.slice(0, 5).map((i, n) => `<div class="ev"><span class="av">${n + 1}</span><div><b>${esc(i.titulo)}</b><small>${t("step." + i.etapa)} · ${t("q.starts", {t: hm(i.inicio_prev)})}</small></div></div>`).join("")}</div>` : "");
+  }
+
+  // ---- Queue
+  function fila() {
+    if (!C) return `<div class="hd"><div><h1>${t("nav.queue")}</h1></div></div><div class="vazio">${t("loading")}</div>`;
+    const T = Object.values(C.faixas).flat(), R = T.filter(i => i.status === "rodando"), W = T.filter(i => i.status !== "rodando");
+    const t0 = C.agora, t1 = Math.max(C.fim || 0, t0 + 1800), x = ts => Math.max(0, Math.min(100, 100 * (ts - t0) / (t1 - t0)));
+    const lanes = Object.entries(C.faixas).filter(([, L]) => L.length);
+    const tl = T.length ? `<div class="tl2"><div class="ag2">${[0, 1, 2, 3, 4].map(k => `<span>${hm(t0 + k * (t1 - t0) / 4)}</span>`).join("")}</div><div class="tr">
+      ${lanes.map(([, L]) => `<div>${L.map(i => { const a = i.status === "rodando" ? t0 : i.inicio_prev, b = i.fim;
+        return `<i class="${i.status === "rodando" ? "run" : ""}" style="left:${x(a)}%;width:${Math.max(1, x(b) - x(a))}%" title="${esc(i.titulo)} · ${hm(a)}–${hm(b)}">${esc(i.titulo)} · ${t("step." + i.etapa)}</i>`; }).join("")}</div>`).join("")}</div></div>` : "";
+    const th = (g, n) => { const s = acha(g + "/" + n); return s?.thumb ? `background-image:url('${esc(s.thumb)}')` : ""; };
+    const log = i => `/log?g=${encodeURIComponent(i.g)}&n=${encodeURIComponent(i.n)}${i.etapa === "lichtfeld" ? "&e=train" : ""}`;
+    const run = R.map(i => `<div class="card"><div class="kv"><span class="lbl">${t("q.running")}</span><span class="pill ok"><span class="dot r"></span>${t("step." + i.etapa)}${i.frac != null ? " " + fmt(100 * i.frac) + " %" : ""}</span></div>
+      <div style="display:flex;gap:14px;align-items:center;margin-top:12px"><div class="th" style="width:76px;height:56px;${th(i.g, i.n)}"></div><div style="min-width:0"><b style="font:500 20px var(--display)">${esc(i.titulo)}</b><div class="sub" style="font-size:13px">${esc(i.passo || t("q.starting"))}</div></div></div>
+      <div class="pb" style="height:10px;margin:16px 0 10px"><i style="width:${Math.round(100 * (i.frac || 0))}%"></i></div>
+      <div class="kv"><span>${t("q.left", {t: dur(i.resta)})}</span><span>${t("q.ends")} <b>${hm(i.fim)}</b></span></div>
+      <div style="display:flex;gap:8px;margin-top:12px"><a class="b sm" href="${log(i)}" target="_blank">${t("q.log")}</a>${i.id ? `<button class="b sm g" style="color:var(--err)" data-cancel="${esc(i.id)}">${t("q.cancel")}</button>` : `<span class="lbl" style="align-self:center">${t("q.external")}</span>`}</div></div>`).join("")
+      || `<div class="card"><span class="lbl">${t("q.running")}</span><div class="sub" style="margin-top:10px">${t("q.idle")}</div></div>`;
+    const prox = `<div class="card"><div class="kv"><span class="lbl">${t("q.next")}</span><span class="lbl">${t("q.start")}</span></div>
+      ${W.length ? W.map((i, n) => `<div class="jq"><span class="ix">${n + 1}</span><div class="th" style="width:52px;height:38px;${th(i.g, i.n)}"></div><div class="nm"><b>${esc(i.titulo)}</b><small>${t("step." + i.etapa)} · ~${dur(i.est)}${i.espera ? " · " + esc(i.espera) : ""}</small></div><span class="ini">${hm(i.inicio_prev)}</span>${i.id ? `<button class="xx" data-cancel="${esc(i.id)}" title="${esc(t("q.remove"))}">✕</button>` : ""}</div>`).join("")
+        : `<div class="sub" style="margin-top:10px">${t("q.empty")}</div>`}</div>`;
+    const OK = {ok: "ok", falhou: "fail", cancelado: ""};
+    const hist = `<div class="card"><span class="lbl">${t("q.history")}</span>${(C.historico || []).slice(0, 12).map(j => `<div class="hq"><span class="dot ${j.status === "ok" ? "" : "s"}"></span><b>${esc(j.n)}</b><span class="sub">${t("step." + j.etapa)}</span>
+      <span class="rs ${OK[j.status] ?? ""}" title="${esc(j.erro || "")}">${j.status === "ok" ? (j.psnr != null ? fmt(j.psnr, 2) + " dB" : t("job.ok")) : t("job." + j.status)}${j.fim && j.inicio ? " · " + dur(j.fim - j.inicio) : ""}</span>
+      <span class="lbl">${hm(j.fim)}</span><span class="lk"><a href="${log(j)}" target="_blank">${t("q.log")}</a></span></div>`).join("") || `<div class="sub" style="margin-top:10px">${t("q.nohistory")}</div>`}</div>`;
+    const regras = `<div class="card"><span class="lbl">${t("q.rules")}</span>
+      ${["rule.gpu", "rule.colmap", "rule.order"].map(r => `<div class="rg"><span>${t(r)}</span><span class="pill">${t("rule.always")}</span></div>`).join("")}</div>`;
+    return `<div class="hd"><div><span class="lbl">${T.length ? t("q.summary", {run: R.length, wait: W.length, end: hm(C.fim)}) : t("q.idle")}</span><h1>${t("nav.queue")}</h1></div></div>
+      ${tl}<div class="fq"><div style="display:flex;flex-direction:column;gap:14px">${run}</div>${prox}</div><div class="fq">${hist}${regras}</div>`;
+  }
+
+  // ---- Methods (presets)
+  function metodos() {
+    if (!PR) return `<div class="hd"><div><h1>${t("nav.methods")}</h1></div></div><div class="vazio">${t("loading")}</div>`;
+    const L = PR.presets || [];
+    const met = p => {
+      const c = p.colmap || {}, ex = c.extractor || {}, gpu = ex["FeatureExtraction.use_gpu"] || (c.matcher_flags || {})["FeatureMatching.use_gpu"];
+      const falta = (PR.faltando || {})[p.nome] || [];
+      const pills = [gpu ? `<span class="pill ex">${t("m.gpu")}</span>` : "", falta.length ? `<span class="pill no">${t("m.missing")}</span>` : "", p.nome === "baseline" ? `<span class="pill ok">${t("m.default")}</span>` : ""].join("");
+      const ft = [ex["FeatureExtraction.type"] || (Object.keys(ex).length ? "SIFT+" : "SIFT"), c.reusa_db ? t("m.reuses") : "", p.lfs?.iters ? `${fmt(p.lfs.iters)} it` : ""].filter(Boolean);
+      return `<div class="met ${p.nome === "baseline" ? "pad" : ""}"><div class="h"><b>${esc(p.nome)}</b>${pills}</div><div class="ev2">${esc(p.descricao || "")}</div><div class="ft">${ft.map(x => `<span>${esc(x)}</span>`).join("")}</div></div>`;
+    };
+    return `<div class="hd"><div><span class="lbl">${t("m.summary", {n: L.length})}</span><h1>${t("nav.methods")}</h1></div><div class="r"><a class="b" href="testes.html">${t("m.edit")}</a></div></div>
+      <div class="grupo"><span class="lbl">${t("m.pipeline")}</span><div class="mets">
+        <div class="met pad"><div class="h"><b>COLMAP</b><span class="pill ok">CPU</span></div><div class="ev2">${t("m.colmap")}</div></div>
+        <div class="met pad"><div class="h"><b>LichtFeld Studio</b><span class="pill ok">GPU</span></div><div class="ev2">${t("m.lfs")}</div><div class="ft"><span>${S?.build?.exe ? t("m.built") : t("m.notbuilt")}</span></div></div></div></div>
+      <div class="grupo"><span class="lbl">${t("m.presets")}</span>${L.length ? `<div class="mets">${L.map(met).join("")}</div>` : `<div class="vazio">${t("m.none")}</div>`}</div>`;
+  }
+
+  // ---- Knowledge
+  function saber() {
+    const L = cenas().filter(s => s.psnr != null).sort((a, b) => b.psnr - a.psnr), best = L[0];
+    const win = best ? `<div class="card win"><span class="lbl">${t("k.best")}</span><b class="big">${fmt(best.psnr, 2)}<small style="font-size:18px"> dB</small></b>
+      <div class="sub">${esc(best.titulo || best.name)}</div>${best.gerador ? `<div class="kv" style="margin-top:12px"><span>${esc(best.gerador)}</span></div>` : ""}
+      ${L[1] ? `<div class="kv" style="margin-top:10px"><span>${t("k.next")}</span><b>${esc(L[1].titulo || L[1].name)} · ${fmt(L[1].psnr, 2)} dB</b></div>` : ""}</div>`
+      : `<div class="card"><span class="lbl">${t("k.best")}</span><div class="sub" style="margin-top:8px">${t("k.nobest")}</div></div>`;
+    const ests = PL?.estados || [];
+    const est = ests.map(e => { const its = e.secoes.flatMap(x => x.itens).filter(i => i.estado !== "descartado"), f = its.filter(i => i.estado === "feito").length;
+      return `<div class="esq"><div class="nm"><b>${esc(e.titulo.replace(/^Estado\s*[—-]\s*/, ""))}</b><small>${esc(e.atualizado || "")}</small></div><div class="pb"><i style="width:${its.length ? Math.round(100 * f / its.length) : 0}%"></i></div><span class="num">${f}/${its.length}</span></div>`; }).join("");
+    const docs = (PL?.docs || []).slice(0, 14).map(d => `<a href="plano.html#doc=${encodeURIComponent(d.p)}"><span>${esc(d.nome)}</span><small>${esc(d.grupo)}</small></a>`).join("");
+    return `<div class="hd"><div><span class="lbl">${t("k.summary", {n: L.length})}</span><h1>${t("nav.knowledge")}</h1></div><div class="r"><a class="b" href="plano.html">${t("k.plan")}</a></div></div>
+      <div class="sbg">${win}<div class="card" style="grid-column:span 2"><span class="lbl">${t("k.studies")}</span>${PL ? est || `<div class="sub" style="margin-top:8px">${t("k.nostudies")}</div>` : `<div class="sub">${t("loading")}</div>`}</div></div>
+      <div class="card docs"><div class="kv"><span class="lbl">${t("k.docs")}</span><a class="lbl" href="plano.html#docs">${t("k.alldocs")} ↗</a></div>${docs}</div>`;
+  }
+
+  // ---- Settings
+  function ajustes() {
+    const d = new Date(2026, 11, 14, 1, 12) / 1000;
+    return `<div class="hd"><div><span class="lbl">${t("nav.settings")}</span><h1>${t("s.language")}</h1></div></div>
+      <div class="ajg"><div class="card"><span class="lbl">${t("s.ui")}</span>
+        ${Object.entries(LANGS).map(([c, n]) => `<button class="lg2 ${c === lang ? "on" : ""}" data-lang="${c}"><span class="rd ${c === lang ? "on" : ""}"></span><span class="nm"><b>${n}</b><small>${c}${c === "en" ? " · " + t("s.builtin") : ""}</small></span></button>`).join("")}
+        <div class="nota">${t("s.addpack")}</div></div>
+      <div class="card"><span class="lbl">${t("s.formats")}</span>
+        <div class="fm"><span>${t("s.numbers")}</span><b>${fmt(23.67, 2)} dB · ${fmt(1024)}</b><span class="sub">Intl.NumberFormat</span></div>
+        <div class="fm"><span>${t("s.dates")}</span><b>${new Intl.DateTimeFormat(lang, {dateStyle: "short", timeStyle: "short"}).format(d * 1000)}</b><span class="sub">Intl.DateTimeFormat</span></div>
+        <div class="fm"><span>${t("s.api")}</span><b>${t("s.english")}</b><span class="sub">${t("s.apisub")}</span></div></div>
+      <div class="card"><span class="lbl">${t("s.pages")}</span><div class="docs" style="margin-top:6px">
+        <a href="classic.html"><span>${t("s.classic")}</span><small>classic.html</small></a><a href="controle.html"><span>${t("s.activity")}</span><small>controle.html</small></a>
+        <a href="testes.html"><span>${t("s.tests")}</span><small>testes.html</small></a><a href="plano.html"><span>${t("k.plan")}</span><small>plano.html</small></a></div></div></div>`;
+  }
+
+  // ---- render
+  const TELA = {projects: projetos, queue: fila, methods: metodos, knowledge: saber, settings: ajustes};
+  let sig = "";
+  function render(force) {
+    const r = rota(), html = TELA[r](), ag = agora(), s = r + html + ag;
+    if (!force && s === sig) return;
+    sig = s;
+    const y = $("main").scrollTop;
+    $("main").innerHTML = html; $("agora").innerHTML = ag; $("main").scrollTop = y;
+    selbar();
+  }
+  function tudo() { moldura(); status(); render(true); }
+
+  async function pollState() {
+    try { [S, TG] = await Promise.all([P.get("/api/state"), P.get("/api/tags")]); } catch (e) {}
+    render();
+  }
+  async function pollAgora() { try { A = await P.get("/api/agora"); } catch (e) { A = null; } status(); }
+  let tc = null;
+  async function pollFila() {  // /api/controle costs ~3 s on the server: only when Queue or the Now column is visible
+    clearTimeout(tc);
+    if (document.visibilityState === "visible" && ["projects", "queue"].includes(rota()) && innerWidth > 760 || rota() === "queue")
+      try { C = await P.get("/api/controle"); render(); } catch (e) {}
+    tc = setTimeout(pollFila, 8000);
+  }
+  async function abreRota() {
+    tudo();
+    if (rota() === "knowledge" && !PL) { try { PL = await P.get("/api/plano"); } catch (e) { PL = {estados: [], docs: []}; } render(true); }
+    if (rota() === "methods" && !PR) { try { PR = await P.get("/api/presets"); } catch (e) { PR = {presets: []}; } render(true); }
+    if (rota() === "queue") pollFila();
+  }
+  addEventListener("hashchange", () => { $("main").scrollTop = 0; abreRota(); });
+
+  // ---- tags
+  async function salvaTags() { TG = await P.api("/api/tags", JSON.stringify(TG)); render(true); }
+  const fecha = () => { $("ov").innerHTML = ""; };
+  function popTags() {
+    const L = [...sel].filter(acha), d = {};
+    for (const x of Object.keys(TG.tags)) { const c = L.filter(k => (TG.of[k] || []).includes(x)).length; d[x] = c === 0 ? "" : c === L.length ? "on" : "meio"; }
+    const desenha = (q = "") => {
+      const novo = q.trim() && !TG.tags[q.trim()];
+      $("ptl").innerHTML = (novo ? `<div class="op cria" data-cria>${ic("mais")}${t("tags.create")} <b>“${esc(q.trim())}”</b></div>` : "")
+        + Object.keys(TG.tags).filter(x => x.toLowerCase().includes(q.toLowerCase())).map(x => `<div class="op" data-op="${esc(x)}"><span class="cb ${d[x]}"></span><i style="background:${esc(TG.tags[x])}"></i>${esc(x)}</div>`).join("");
+    };
+    $("ov").innerHTML = `<div class="fundo" data-fecha></div><div class="pop" role="dialog"><div class="ph"><b>${t("tags.of", {n: L.length})}</b><button class="x" data-fecha>✕</button></div>
+      <input class="inp" id="ptq" placeholder="${esc(t("tags.find"))}" autocomplete="off"><div id="ptl"></div>
+      <div class="pf"><button data-gtags>${t("tags.manage")}</button><button class="b sm p" id="pta">${t("apply")}</button></div></div>`;
+    desenha(); $("ptq").focus();
+    $("ptq").oninput = e => desenha(e.target.value);
+    $("ptq").onkeydown = e => { if (e.key === "Enter") $("ptl").querySelector("[data-cria]")?.click(); };
+    $("ptl").onclick = e => {
+      if (e.target.closest("[data-cria]")) { const n = $("ptq").value.trim(); TG.tags[n] = COR[Object.keys(TG.tags).length % (COR.length - 1)]; d[n] = "on"; $("ptq").value = ""; return desenha(); }
+      const o = e.target.closest("[data-op]"); if (o) { d[o.dataset.op] = d[o.dataset.op] === "on" ? "" : "on"; desenha($("ptq").value); }
+    };
+    $("pta").onclick = async () => {
+      for (const k of L) { const cur = new Set(TG.of[k] || []); for (const [x, v] of Object.entries(d)) { if (v === "on") cur.add(x); else if (v === "") cur.delete(x); } TG.of[k] = [...cur]; }
+      fecha(); try { await salvaTags(); } catch (x) { alert(x.message); }
+    };
+  }
+  function dlgTags() {
+    let cor = COR[0];
+    const cont = x => Object.values(TG.of).filter(v => v.includes(x)).length;
+    const desenha = () => {
+      $("ov").innerHTML = `<div class="fundo" data-fecha></div><div class="dlg" role="dialog"><div class="ph"><b style="font:500 20px var(--display)">${t("tags.title")}</b><button class="x" data-fecha>✕</button></div>
+        <div class="nova"><input class="inp" id="tgn" placeholder="${esc(t("tags.new"))}" style="flex:1"><span class="cores">${COR.map(c => `<i style="background:${c}" class="${c === cor ? "on" : ""}" data-cor="${c}"></i>`).join("")}</span><button class="b sm p" id="tgc">${t("tags.createbtn")}</button></div>
+        ${Object.entries(TG.tags).map(([x, c]) => `<div class="tl"><i style="background:${esc(c)};cursor:pointer" data-recor="${esc(x)}" title="${esc(t("tags.color"))}"></i><b>${esc(x)}</b><small>${t("tags.count", {n: cont(x)})}</small>
+          <span class="ac"><button data-ren="${esc(x)}">${t("tags.rename")}</button><button class="del" data-apaga="${esc(x)}">${t("tags.delete")}</button></span></div>`).join("") || `<div class="sub" style="padding:8px 6px">${t("tags.none")}</div>`}
+        <div class="nota">${t("tags.note")}</div></div>`;
+      $("tgc").onclick = async () => { const n = $("tgn").value.trim().slice(0, 40); if (!n || TG.tags[n]) return; TG.tags[n] = cor; await salvaTags(); desenha(); };
+      $("tgn").onkeydown = e => { if (e.key === "Enter") $("tgc").click(); };
+    };
+    desenha();
+    $("ov").onclick = async e => {
+      const b = e.target.closest("[data-cor],[data-recor],[data-ren],[data-apaga]"); if (!b) return;
+      if (b.dataset.cor) { cor = b.dataset.cor; return desenha(); }
+      if (b.dataset.recor) { const x = b.dataset.recor; TG.tags[x] = COR[(COR.indexOf(TG.tags[x]) + 1) % COR.length]; }
+      if (b.dataset.ren) { const x = b.dataset.ren, n = prompt(t("tags.renameto"), x)?.trim().slice(0, 40); if (!n || n === x || TG.tags[n]) return;
+        TG.tags[n] = TG.tags[x]; delete TG.tags[x]; for (const k in TG.of) TG.of[k] = TG.of[k].map(v => v === x ? n : v); if (V.tag === x) V.tag = n; }
+      if (b.dataset.apaga) { const x = b.dataset.apaga; if (!confirm(t("tags.confirmdel", {tag: x}))) return; delete TG.tags[x]; }
+      try { await salvaTags(); } catch (x) { alert(x.message); } desenha();
+    };
+  }
+
+  // ---- clicks
+  document.addEventListener("click", async e => {
+    const el = e.target;
+    if (el.closest("[data-fecha]")) { $("ov").onclick = null; return fecha(); }
+    const cx = el.closest("[data-cx]");
+    if (cx) { e.preventDefault(); const k = cx.closest("[data-k]").dataset.k; sel.has(k) ? sel.delete(k) : sel.add(k); return render(true); }
+    const f = el.closest("[data-f]"); if (f) { V.f = f.dataset.f; guarda(); return render(true); }
+    const tgb = el.closest("[data-tag]"); if (tgb) { V.tag = V.tag === tgb.dataset.tag ? "" : tgb.dataset.tag; guarda(); return render(true); }
+    const vw = el.closest("[data-view]"); if (vw) { e.preventDefault(); V.view = vw.dataset.view; guarda(); return render(true); }
+    if (el.closest("[data-gtags]")) { $("ov").onclick = null; return dlgTags(); }
+    if (el.closest("[data-ptags]")) { $("ov").onclick = null; return popTags(); }
+    if (el.closest("[data-limpa]")) { sel.clear(); return render(true); }
+    if (el.closest("[data-novo]")) return abreNovo();
+    const row = el.closest("[data-href]"); if (row && !el.closest("a,button")) return location.href = row.dataset.href;
+    const lg = el.closest("[data-lang]"); if (lg) { localStorage.setItem("sc_lang", lg.dataset.lang); return location.reload(); }
+    const cn = el.closest("[data-cancel]");
+    if (cn) { if (!confirm(t("q.confirmcancel"))) return; try { await P.cancelar(cn.dataset.cancel); } catch (x) { alert(x.message); } return pollFila(); }
+    if (el.closest("[data-run]")) {
+      const L = [...sel].map(acha).filter(s => s && livre(s) && s.frames >= 3);
+      if (!L.length || !confirm(t("sel.runconfirm", {n: L.length, list: L.map(s => s.titulo || s.name).join(", ")}))) return;
+      for (const s of L) { const q = `g=${encodeURIComponent(s.group)}&n=${encodeURIComponent(s.name)}`;
+        try { await P.api(`/api/fila?${q}&etapa=colmap`); await P.api(`/api/fila?${q}&etapa=lichtfeld`); } catch (x) { alert(`${s.name}: ${x.message}`); } }
+      sel.clear(); return pollState();
+    }
+    if (el.closest("[data-del]")) {
+      const L = [...sel].map(acha).filter(s => s && livre(s));
+      if (!L.length || !confirm(t("sel.delconfirm", {n: L.length, list: L.map(s => s.titulo || s.name).join(", ")}))) return;
+      const erros = [];
+      for (const s of L) try { const r = await P.api(`/api/delete?g=${encodeURIComponent(s.group)}&n=${encodeURIComponent(s.name)}`); if (r.errors?.length) erros.push(`${s.name}: ${r.errors.join(", ")}`); } catch (x) { erros.push(`${s.name}: ${x.message}`); }
+      if (erros.length) alert(t("sel.delerrors") + "\n" + erros.join("\n"));
+      sel.clear(); return pollState();
+    }
+  });
+  document.addEventListener("change", e => { if (e.target.id === "ord") { V.ord = e.target.value; guarda(); render(true); } });
+  $("q").addEventListener("input", e => { V.q = e.target.value.trim().toLowerCase(); if (rota() !== "projects") location.hash = "projects"; else render(true); });
+  addEventListener("keydown", e => {
+    if (e.key === "Escape") { fecha(); if (sel.size) { sel.clear(); render(true); } }
+    if (e.key === "k" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $("q").focus(); }
+  });
+
+  // ---- new project: drop photos anywhere on Projects, or the + button
+  let npF = [];
+  const slug = s => s.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 60);
+  function npAtualiza() {
+    const ok = !!slug($("npNome").value.trim()), mb = npF.reduce((a, f) => a + f.size, 0);
+    $("npRes").textContent = npF.length ? t("np.files", {n: npF.length, size: P.mb(mb)}) : "";
+    $("npOk").disabled = !ok; $("npOk").textContent = npF.length ? t("np.createsend", {n: npF.length}) : t("np.create");
+  }
+  function npAdd(files) {
+    const {fotos} = P.separa(files); npF = npF.concat(fotos);
+    if (!$("npNome").value.trim() && fotos[0]?.webkitRelativePath) $("npNome").value = fotos[0].webkitRelativePath.split("/")[0];
+    npAtualiza();
+  }
+  function abreNovo() {
+    npF = []; $("npNome").value = ""; $("npT").textContent = t("new_project"); $("npL").textContent = t("np.name");
+    $("zona").textContent = t("np.drop"); $("npCanc").textContent = t("cancel"); npAtualiza(); $("np").showModal(); $("npNome").focus();
+  }
+  $("npNome").oninput = npAtualiza;
+  $("npCanc").onclick = () => $("np").close();
+  $("zona").onclick = () => $("npArq").click();
+  $("npArq").onchange = e => { npAdd([...e.target.files]); e.target.value = ""; };
+  $("np").addEventListener("dragover", e => { e.preventDefault(); $("zona").classList.add("on"); });
+  $("np").addEventListener("drop", async e => { e.preventDefault(); e.stopPropagation(); $("zona").classList.remove("on"); npAdd(await P.doDrop(e.dataTransfer)); });
+  $("npOk").onclick = async () => {
+    $("npOk").disabled = $("npCanc").disabled = true;
+    try {
+      const r = await P.api("/api/novo", JSON.stringify({titulo: $("npNome").value.trim()}));
+      const erros = npF.length ? await P.enviar(r.g, r.n, npF, (f, n) => { $("npRes").textContent = t("np.sending", {f, n}); }) : [];
+      if (erros.length) alert(erros.slice(0, 8).join("\n"));
+      location.href = `projeto.html?g=${encodeURIComponent(r.g)}&n=${encodeURIComponent(r.n)}`;
+    } catch (x) { alert(x.message); $("npCanc").disabled = false; npAtualiza(); }
+  };
+  const temArq = e => e.dataTransfer && [...e.dataTransfer.types].includes("Files");
+  addEventListener("dragover", e => { if (temArq(e) && !$("np").open) { e.preventDefault(); document.body.classList.add("arrastando"); } });
+  addEventListener("dragleave", e => { if (!e.relatedTarget) document.body.classList.remove("arrastando"); });
+  addEventListener("drop", async e => {
+    if (!temArq(e) || $("np").open) return;
+    e.preventDefault(); document.body.classList.remove("arrastando");
+    const files = await P.doDrop(e.dataTransfer); abreNovo(); npAdd(files);
+  });
+
+  abreRota();
+  pollState(); setInterval(() => { if (!$("ov").innerHTML) pollState(); }, 5000);
+  pollAgora(); setInterval(pollAgora, 10000);
+  pollFila();
+})();

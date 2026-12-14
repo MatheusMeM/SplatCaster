@@ -1,0 +1,12 @@
+{
+ "root": "C:\\SplatCaster\\data",
+ "colmap": "C:\\tools\\colmap\\bin\\colmap.exe",
+ "lfs": "C:\\tools\\LichtFeld-Studio\\build\\LichtFeld-Studio.exe",
+ "repos": "C:\\SplatCaster\\repos",
+ "splat_repair": "C:\\SplatCaster\\repos\\splat-repair\\app",
+ "relatorio": "C:\\SplatCaster\\reports",
+ "path_extra": [],
+ "catalog": "C:\\SplatCaster\\catalog.json",
+ "estudos": "D:\\Studies",
+ "midias": []
+}

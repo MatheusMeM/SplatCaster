@@ -1,0 +1,119 @@
+[
+ {
+  "nome": "baseline",
+  "descricao": "Default pipeline: SIFT on the CPU, exhaustive (photos) or sequential (video) matching, default mapper, 7,000 iterations.",
+  "colmap": {},
+  "lfs": {
+   "iters": 7000,
+   "flags": []
+  }
+ },
+ {
+  "nome": "sift_forte",
+  "descricao": "SIFT with affine shape, DSP and up to 16,384 features; guided matching. Recomputes features.",
+  "colmap": {
+   "extractor": {
+    "SiftExtraction.estimate_affine_shape": 1,
+    "SiftExtraction.domain_size_pooling": 1,
+    "SiftExtraction.max_num_features": 16384
+   },
+   "matcher_flags": {
+    "FeatureMatching.guided_matching": 1
+   }
+  }
+ },
+ {
+  "nome": "mapper_relax",
+  "descricao": "Mapper only, with relaxed thresholds, on the scene's existing database (does not recompute features).",
+  "colmap": {
+   "reusa_db": true,
+   "mapper": {
+    "Mapper.init_min_num_inliers": 50,
+    "Mapper.init_min_tri_angle": 6,
+    "Mapper.abs_pose_min_num_inliers": 15,
+    "Mapper.min_num_matches": 10
+   }
+  }
+ },
+ {
+  "nome": "aliked_lightglue",
+  "descricao": "Learned ALIKED (N16ROT) features + LightGlue, relaxed mapper. Own database in distorted_aliked. Uses the GPU for features.",
+  "colmap": {
+   "pasta": "distorted_aliked",
+   "extractor": {
+    "FeatureExtraction.type": "ALIKED_N16ROT",
+    "FeatureExtraction.use_gpu": 1
+   },
+   "matcher_flags": {
+    "FeatureMatching.type": "ALIKED_LIGHTGLUE",
+    "FeatureMatching.use_gpu": 1
+   },
+   "mapper": {
+    "Mapper.init_min_num_inliers": 50,
+    "Mapper.init_min_tri_angle": 6,
+    "Mapper.abs_pose_min_num_inliers": 15,
+    "Mapper.min_num_matches": 10
+   }
+  }
+ },
+ {
+  "nome": "lfs_30k_depth",
+  "descricao": "Long training on the scene's COLMAP: 30,000 iterations, MoGe-2 depth (made on first run), mip.",
+  "lfs": {
+   "iters": 30000,
+   "flags": [
+    "--use-depth-loss",
+    "--enable-mip"
+   ]
+  }
+ },
+ {
+  "nome": "lfs_mcmc_cap",
+  "descricao": "MCMC capped at 1.5 million Gaussians, to limit the PLY size.",
+  "lfs": {
+   "iters": 7000,
+   "flags": [
+    "--strategy",
+    "mcmc",
+    "--max-cap",
+    "1500000"
+   ]
+  }
+ },
+ {
+  "nome": "receita_e15_7k",
+  "descricao": "Recipe E15, short test: MRNF, normal loss, PPISP (per-photo color), cap of 1 million Gaussians, 7,000 iterations.",
+  "lfs": {
+   "flags": [
+    "--strategy",
+    "mrnf",
+    "--max-cap",
+    "1000000",
+    "--use-normal-loss",
+    "--ppisp",
+    "--ppisp-holdout-appearance",
+    "nearest",
+    "--no-exposure-correction"
+   ],
+   "iters": 7000
+  }
+ },
+ {
+  "nome": "receita_e15_30k",
+  "descricao": "Recipe E15 with 30,000 iterations. Run it after the 7k test, with the GPU free.",
+  "lfs": {
+   "flags": [
+    "--strategy",
+    "mrnf",
+    "--max-cap",
+    "1000000",
+    "--use-normal-loss",
+    "--ppisp",
+    "--ppisp-holdout-appearance",
+    "nearest",
+    "--no-exposure-correction"
+   ],
+   "iters": 30000
+  }
+ }
+]

@@ -1,0 +1,154 @@
+"""Testes da fila do painel, assert puro. Não toca a fila nem cenas reais: tudo em pasta temporária.
+  python test_fila.py
+"""
+import json, shutil, sys, tempfile, time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+import dashboard as D  # noqa: E402
+R = D.R
+
+TMP = Path(tempfile.mkdtemp(prefix="test_fila_"))
+D.FILA = TMP / "fila.json"
+D.CACHE_ONNX = TMP / "onnx"  # cache vazio: todo modelo ONNX "falta"
+R.ROOT = TMP  # espera_gpu e caminhos do runner
+PRESETS = [
+    dict(nome="baseline", colmap={}, lfs={"iters": 7000, "flags": []}),
+    dict(nome="p_relax", colmap={"reusa_db": True, "mapper": {"Mapper.min_num_matches": 10}}),
+    dict(nome="p_ruim", colmap={"reusa_db": True, "extractor": {"FeatureExtraction.type": "ALIKED_N16ROT"}}),
+    dict(nome="p_loma", colmap={"extractor": {"FeatureExtraction.type": "LOMA"}, "matcher_flags": {"FeatureMatching.type": "LOMA_B"}}),
+    dict(nome="p_lfs", lfs={"iters": 30000, "flags": ["--enable-mip"]}),
+]
+R.presets = lambda: [dict(p) for p in PRESETS]
+
+SC = dict(name="cena_t", kind="photos", verdict="teste", root=TMP)
+SC2 = dict(name="cena_u", kind="photos", verdict="teste", root=TMP)
+R.GROUPS["tst"] = dict(scenes=[SC, SC2], root=TMP)
+d = TMP / "cena_t"
+(d / "distorted").mkdir(parents=True)
+(d / "distorted" / "db.db").write_bytes(b"x")
+(d / "dataset").mkdir()
+R.save_state(SC, frames=21, sfm_status="ok", registered=21, points=1000, reproj=.8, train_status="ok", psnr=20.0)
+R.save_state(SC2, frames=30, sfm_status="ok", registered=30)
+
+PROCS, PID = [], [1000]
+
+
+def fake_iniciar(j):  # o runner "nasce": PID novo com a linha de comando do splat_runner
+    PID[0] += 1
+    PROCS.append(dict(pid=PID[0], ppid=0, nome="python.exe", cmd=f"python.exe splat_runner.py {j['etapa']} --grupo {j['g']} {j['n']}"))
+    j.update(status="rodando", pid=PID[0], inicio=time.time(), espera=None)
+
+
+def morre(j):  # o processo do job termina
+    PROCS[:] = [p for p in PROCS if p["pid"] != j["pid"]]
+
+
+D.iniciar = fake_iniciar
+D.processos = lambda: list(PROCS)
+job = lambda etapa, preset=None: next(j for j in D.fila_ler() if j["etapa"] == etapa and j.get("preset") == preset)  # noqa: E731
+
+
+def erro(fn, *a, tipo=RuntimeError):
+    try:
+        fn(*a)
+    except tipo as e:
+        return str(e)
+    raise AssertionError(f"{fn.__name__}{a} devia falhar com {tipo.__name__}")
+
+
+try:
+    # piso de registro
+    assert R.piso(150) == 90 and R.piso(21) == 20 and R.piso(0) == 20
+    assert not R.sfm_ok(dict(sfm_status="ok", registered=2, frames=150))
+    assert R.sfm_ok(dict(sfm_status="ok", registered=147, frames=150))
+    assert not R.sfm_ok(dict(sfm_status="ok", registered=14, frames=21))  # piso literal: 20 de 21
+    assert not R.sfm_ok(dict(sfm_status="fail", registered=150, frames=150))
+    assert R.flags({"Mapper.x": 1, "--A.b": "c"}) == ["--Mapper.x", 1, "--A.b", "c"]
+
+    # enfileirar
+    D.enfileirar("tst", "cena_t", "colmap")
+    assert "já está na fila" in erro(D.enfileirar, "tst", "cena_t", "colmap")
+    D.enfileirar("tst", "cena_t", "teste", "p_relax")
+    assert "já está na fila" in erro(D.enfileirar, "tst", "cena_t", "teste", "p_relax")
+    erro(D.enfileirar, "tst", "cena_t", "teste", "nao_existe", tipo=KeyError)
+    assert "extrator" in erro(D.enfileirar, "tst", "cena_t", "teste", "p_ruim")
+    erro(D.enfileirar, "tst", "cena_t", "outra", tipo=KeyError)
+
+    # fila_passo: COLMAP da cena começa; o teste da mesma cena espera a cena liberar
+    D.fila_passo()
+    assert job("colmap")["status"] == "rodando"
+    assert job("teste", "p_relax")["status"] == "na_fila" and "cena liberar" in job("teste", "p_relax")["espera"]
+    # servidor "reiniciado": nada em memória, o job continua rodando enquanto o PID do runner existir
+    D.fila_passo()
+    assert job("colmap")["status"] == "rodando"
+    morre(job("colmap"))
+    D.fila_passo()  # conclui (state ok) e no mesmo passo o teste já começa
+    assert job("colmap")["status"] == "ok"
+    assert job("teste", "p_relax")["status"] == "rodando"
+
+    # GPU: o teste chegou no treino -> LichtFeld da fila espera
+    run = d / "runs" / "p_relax"
+    run.mkdir(parents=True, exist_ok=True)
+    R.save_state(R.rodada(SC, "p_relax"), frames=21, sfm_status="ok", registered=21)
+    (run / "train.log").touch()
+    assert "ocupada" in erro(D.enfileirar, "tst", "cena_t", "lichtfeld")  # a cena do teste fica presa até ele acabar
+    D.enfileirar("tst", "cena_u", "lichtfeld")
+    D.fila_passo()
+    assert job("lichtfeld")["status"] == "na_fila" and "GPU" in job("lichtfeld")["espera"], job("lichtfeld")
+
+    # controle com teste rodando e LichtFeld na fila não quebra; o teste aparece como "cena · preset"
+    C = D.controle()
+    it = next(i for i in C["faixas"]["teste"] if i["status"] == "rodando")
+    assert it["titulo"] == "cena_t · p_relax" and it["preset"] == "p_relax", it
+    assert C["faixas"]["lichtfeld"][0]["etapa"] == "lichtfeld"
+
+    # teste termina: a rodada não deu treino ok -> falhou com o erro dela; o state.json da cena não muda
+    antes = (d / "state.json").read_text(encoding="utf8")
+    R.save_state(R.rodada(SC, "p_relax"), train_status="fail", train_error="exit 1")
+    morre(job("teste", "p_relax"))
+    D.fila_passo()
+    assert job("teste", "p_relax")["status"] == "falhou" and job("teste", "p_relax")["erro"] == "exit 1"
+    assert (d / "state.json").read_text(encoding="utf8") == antes
+    assert "já existe" in erro(D.enfileirar, "tst", "cena_t", "teste", "p_relax")  # nunca sobrescreve
+
+    # sem modelo ONNX no cache: o teste fica aguardando download
+    D.enfileirar("tst", "cena_t", "teste", "p_loma")
+    D.fila_passo()
+    assert sorted(D.onnx_faltando("p_loma")) == ["loma_descriptor_dedode_g", "loma_detector", "loma_matcher_B"]
+    assert job("teste", "p_loma")["status"] == "na_fila" and "aguardando download" in job("teste", "p_loma")["espera"]
+    D.cancelar(job("teste", "p_loma")["id"])
+    assert job("teste", "p_loma")["status"] == "cancelado"
+
+    # comparação: cena atual + rodadas
+    rs = D.runs_json("tst", "cena_t")["runs"]
+    assert rs[0]["base"] and rs[0]["psnr"] == 20.0 and [r["preset"] for r in rs[1:]] == ["p_relax"]
+
+    # estimativa: preset só de LichtFeld = só treino, escalado pelas iterações
+    tip = (200, {"photos": .05, "video": 1.0, "pano": 15.0})
+    assert D.estimativa(R.rodada(SC, "p_lfs"), "teste", tip) == 200 * 30000 / 7000
+
+    # histórico curto: ativos ficam, encerrados só os 30 últimos
+    jobs = [dict(id=str(i), g="tst", n="cena_t", etapa="colmap", status="ok", criado=i) for i in range(50)]
+    jobs.append(dict(id="x", g="tst", n="cena_t", etapa="colmap", status="na_fila", criado=0.5))
+    D.fila_gravar(jobs)
+    j2 = D.fila_ler()
+    assert len(j2) == 31 and any(j["id"] == "x" for j in j2) and not any(j["id"] == "0" for j in j2)
+
+    # trava comum da GPU (.gpu_lock das threads de treino): LichtFeld da fila espera
+    D.fila_gravar([dict(id="L", g="tst", n="cena_u", etapa="lichtfeld", status="na_fila", criado=time.time())])
+    R.gpu_lock().mkdir()
+    D.fila_passo()
+    assert D.fila_ler()[0]["status"] == "na_fila", D.fila_ler()[0]
+    R.gpu_lock().rmdir()
+    assert R.gpu_lock() == TMP / ".gpu_lock"
+
+    # presets: nome vira pasta, só a-z0-9_
+    D.R.PRESETS = TMP / "presets.json"
+    assert "nome inválido" in erro(D.salvar_presets, [dict(nome="..\\x")], tipo=ValueError)
+    assert "padrão" in erro(D.salvar_presets, [dict(nome="a", padrao=True), dict(nome="b", padrao=True)], tipo=ValueError)
+    D.salvar_presets([dict(nome="a", padrao=True)])
+    assert json.loads((TMP / "presets.json").read_text(encoding="utf8"))[0]["padrao"] is True
+    print("test_fila: ok")
+finally:
+    shutil.rmtree(TMP, ignore_errors=True)

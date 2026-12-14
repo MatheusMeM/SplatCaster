@@ -1,0 +1,14 @@
+{
+ "groups": {
+  "batch": {
+   "root": null,
+   "page": "report.html",
+   "title": "Batch of captures",
+   "scenes": [
+    {"name": "statue_photos", "kind": "photos", "verdict": "apto", "src": "D:\\Captures\\Statue"},
+    {"name": "street_walk", "kind": "video", "verdict": "fraco", "src": "D:\\Captures\\street.mp4", "max_w": 1600},
+    {"name": "lobby_360", "kind": "pano", "verdict": "apto", "src": "D:\\Captures\\lobby_360.mp4"}
+   ]
+  }
+ }
+}

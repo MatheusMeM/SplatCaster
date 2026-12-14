@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SplatCaster</title>
+<link rel="icon" href="icone.svg">
+<link rel="stylesheet" href="fi.css"><link rel="stylesheet" href="splatcaster.css">
+</head>
+<body>
+<div class="app" id="app">
+  <nav class="rail" id="rail" aria-label="Sections"></nav>
+  <header class="top"><label class="busca"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="q" type="search" autocomplete="off"><kbd>Ctrl K</kbd></label></header>
+  <header class="mtop"><img class="logo" src="icone.svg" alt=""><b id="mt"></b></header>
+  <main class="main" id="main"></main>
+  <aside class="agora" id="agora"></aside>
+  <footer class="sb" id="sb"></footer>
+</div>
+<nav class="tabbar" id="tabbar"></nav>
+<div class="selb" id="selb" hidden></div>
+<div id="ov"></div>
+<dialog class="np" id="np">
+  <h2 id="npT"></h2>
+  <label class="lbl" for="npNome" id="npL" style="display:block;margin:14px 0 6px"></label>
+  <input class="inp" id="npNome" autocomplete="off" style="border:1px solid var(--l30);border-radius:9px;height:40px;padding:0 12px">
+  <div class="zona" id="zona"></div>
+  <div class="sub" id="npRes"></div>
+  <div class="act"><button class="b" id="npCanc"></button><button class="b p" id="npOk" disabled></button></div>
+  <input type="file" id="npArq" multiple accept="image/*,.heic,.heif" hidden>
+</dialog>
+<script src="comum.js"></script>
+<script src="splatcaster.js"></script>
+</body>
+</html>
