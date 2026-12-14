@@ -1,6 +1,6 @@
 """Knowledge: lessons with evidence, papers to watch (arXiv) and Ask (local search over projects, failed jobs, lessons, papers, docs).
 Ask has no language model by default: it returns the passages that match, each with its link. An OpenAI-compatible local
-endpoint in the config ("ask_llm": {"url": ".../v1/chat/completions", "model": "..."}) turns the passages into a written answer.
+the model set up on the Agents screen (modelo.py) turns the passages into a written answer.
 """
 import json
 import math
@@ -19,7 +19,6 @@ import splat_runner as R
 LICOES = Path(R.CFG.get("licoes") or R.ROOT / "licoes.json")  # config "licoes"
 PAPERS = Path(R.CFG.get("papers") or R.ROOT / "papers.json")  # config "papers"
 BUSCA = R.CFG.get("papers_busca") or 'abs:"gaussian splatting"'  # config "papers_busca": consulta do arXiv para "procurar novos"
-ASK_LLM = R.CFG.get("ask_llm")  # config "ask_llm": {"url", "model"} de um servidor local compatível com OpenAI; sem ele, só busca
 STATUS = ("watching", "testing", "tested", "dropped")
 _lock = threading.Lock()
 
@@ -270,23 +269,23 @@ def buscar(q, itens, n=8):
 
 def _llm(q, hits, cfg):
     ctx = "\n\n".join(f"[{i + 1}] ({h['tipo']}) {h['titulo']}: {h['trecho']}" for i, h in enumerate(hits))
-    body = json.dumps(dict(model=cfg.get("model") or "local", temperature=.2, messages=[
+    import modelo  # aqui e não no topo: modelo importa mcp_server, que importa saber
+    return (modelo.completar(cfg, [
         dict(role="system", content="Answer only from the numbered evidence. Cite it as [1], [2]. If the evidence does not answer, say so."),
-        dict(role="user", content=f"Question: {q}\n\nEvidence:\n{ctx}")])).encode()
-    req = urllib.request.Request(cfg["url"], body, {"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=int(cfg.get("timeout") or 90)) as r:
-        return json.loads(r.read())["choices"][0]["message"]["content"].strip()
+        dict(role="user", content=f"Question: {q}\n\nEvidence:\n{ctx}")])["content"] or "").strip()
 
 
 def ask(q, D, llm=None):
     """{q, hits, resposta?, modelo}. Sem modelo configurado, resposta fica ausente e modelo = None."""
-    llm = ASK_LLM if llm is None else llm
+    if llm is None:  # o modelo configurado na tela Agentes; sem ele, só a busca
+        import modelo
+        llm = modelo.ler() if modelo.ler().get("url") else None
     hits = buscar(q, fontes(D))
     out = dict(q=q, hits=hits, modelo=llm.get("model") if llm else None)
     if llm and hits:
         try:
             out["resposta"] = _llm(q, hits, llm)
-        except (OSError, ValueError, KeyError, IndexError) as e:
+        except (OSError, ValueError, KeyError, IndexError, RuntimeError) as e:
             out["erro_modelo"] = str(e)
     return out
 

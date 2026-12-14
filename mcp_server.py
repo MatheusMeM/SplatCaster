@@ -121,6 +121,21 @@ def log_recente(n=50):
     return [json.loads(l) for l in reversed(L) if l.strip()]
 
 
+def chamar(D, nome, args, cliente):
+    """Roda uma tool e registra no log de agentes. Devolve (resultado, erro). Usada pelo /mcp e pelo modelo do usuário."""
+    falta = [k for k in POR_NOME[nome][3].get("required", []) if k not in args]
+    try:
+        if falta:
+            raise ValueError(f"missing argument: {', '.join(falta)}")
+        r, erro = POR_NOME[nome][4](D, args), None
+    except KeyError as e:  # cena, grupo ou id que não existe
+        r, erro = None, f"not found: {e}"
+    except (ValueError, RuntimeError, TypeError, StopIteration, OSError) as e:
+        r, erro = None, f"{type(e).__name__}: {e}"
+    registrar(cliente, nome, args, erro)
+    return r, erro
+
+
 def _cab(v):  # Mcp-Name pode vir como =?base64?...?=
     if v and v.startswith("=?base64?") and v.endswith("?="):
         return base64.b64decode(v[9:-2]).decode("utf8", "replace")
@@ -172,16 +187,7 @@ def handle(headers, body, D):
         nome, args = p.get("name"), p.get("arguments") or {}
         if nome not in POR_NOME:
             return _erro(i, -32602, f"unknown tool: {nome}", 400 if novo else 200)
-        falta = [k for k in POR_NOME[nome][3].get("required", []) if k not in args]
-        try:
-            if falta:
-                raise ValueError(f"missing argument: {', '.join(falta)}")
-            r, erro = POR_NOME[nome][4](D, args), None
-        except KeyError as e:  # cena, grupo ou id que não existe
-            r, erro = None, f"not found: {e}"
-        except (ValueError, RuntimeError, TypeError, StopIteration, OSError) as e:
-            r, erro = None, f"{type(e).__name__}: {e}"
-        registrar(_cliente[0], nome, args, erro)
+        r, erro = chamar(D, nome, args, _cliente[0])
         if erro:
             return ok(dict(content=[dict(type="text", text=erro)], isError=True))
         return ok(dict(content=[dict(type="text", text=json.dumps(r, ensure_ascii=False, default=str))],

@@ -14,6 +14,7 @@ import splat_runner as R  # GROUPS, state(), sdir(), COLMAP, LFS
 import plano  # aba Plano: estado.md, documentos .md, processos e GPU
 import saber  # lições, papers, Ask
 import mcp_server  # /mcp para agentes
+import modelo  # o modelo de IA do próprio usuário
 
 HERE = Path(__file__).parent
 PORT = 8765
@@ -1465,6 +1466,10 @@ class H(SimpleHTTPRequestHandler):
             if u.path == "/api/agentes":
                 return self.send_json(dict(url=f"http://127.0.0.1:{PORT}/mcp", versoes=mcp_server.VERSOES, log=mcp_server.log_recente(),
                                            tools=[dict(name=f[0], title=f[1], tipo=f[5]) for f in mcp_server.FERRAMENTAS]))
+            if u.path == "/api/modelo":
+                return self.send_json(dict(modelo.publico(), provedores=modelo.PROVEDORES, tools=[f[0] for f in modelo.permitidas(modelo.ler())]))
+            if u.path == "/api/modelo/lista":
+                return self.send_json(dict(modelos=modelo.modelos()))
             if u.path == "/api/papers":
                 return self.send_json(dict(papers=saber.papers(), status=saber.STATUS))
             if u.path == "/api/papers/novos":
@@ -1524,6 +1529,12 @@ class H(SimpleHTTPRequestHandler):
                 return self.send_json(baixar_onnx(onnx_faltando(q["preset"])))
             if u.path == "/api/licoes":
                 return self.send_json(saber.licao_salvar(json.loads(body or b"{}")))
+            if u.path == "/api/modelo":
+                return self.send_json(modelo.salvar(json.loads(body or b"{}")))
+            if u.path == "/api/modelo/teste":
+                return self.send_json(modelo.testar())
+            if u.path == "/api/chat":
+                return self.send_json(modelo.conversar(sys.modules[__name__], json.loads(body or b"{}").get("historico") or []))
             if u.path == "/api/licoes/apagar":
                 return self.send_json(saber.licao_apagar(q["id"]))
             if u.path == "/api/papers":
