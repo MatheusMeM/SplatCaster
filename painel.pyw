@@ -136,18 +136,26 @@ def sair(icon, item):
 
 
 def icone(px=64):
-    """Moldura tracejada verde sobre preto com três pontos (gaussianas): identidade do fi.css."""
+    """Ícone B (contorno σ): splat com contorno tracejado de 2σ, núcleo de 1σ e centro; o mesmo glifo de web/icone.svg."""
+    import math
     from PIL import Image, ImageDraw
-    im = Image.new("RGBA", (px, px), (0, 0, 0, 255))
-    d, s = ImageDraw.Draw(im), px / 64
-    for i in range(0, 56, 8):  # tracejado
-        for a, b in (((4 + i) * s, 4 * s), ((4 + i) * s, 59 * s)):
-            d.rectangle([a, b, a + 4 * s, b + 1.5 * s], fill="#A8E05E")
-        for a, b in ((4 * s, (4 + i) * s), (59 * s, (4 + i) * s)):
-            d.rectangle([a, b, a + 1.5 * s, b + 4 * s], fill="#A8E05E")
-    for x, y, r, c in ((24, 36, 11, "#A8E05E"), (40, 26, 8, "#F7F5EB"), (42, 42, 6, "#B7AED9")):
-        d.ellipse([(x - r) * s, (y - r) * s, (x + r) * s, (y + r) * s], fill=c)
-    return im
+    k = 4 * px / 64  # desenha 4x maior e reduz: borda lisa a 16 px
+    n = round(64 * k)
+    im = Image.new("RGBA", (n, n), (0, 0, 0, 0))
+    ImageDraw.Draw(im).rounded_rectangle([0, 0, n - 1, n - 1], radius=14 * k, fill="#0B0B0B", outline="#2a2a2a", width=max(1, round(k)))
+    sp = Image.new("RGBA", (n, n), (0, 0, 0, 0))
+    d, c = ImageDraw.Draw(sp), 32 * k
+    pts = [(c + 23 * k * math.cos(t), c + 13 * k * math.sin(t)) for t in (i * math.tau / 720 for i in range(721))]
+    run, dash = 0.0, []
+    for a, b in zip(pts, pts[1:]):  # tracejado 4-3 ao longo do contorno, como o stroke-dasharray do SVG
+        if run % (7 * k) < 4 * k: dash.append(a)
+        elif dash: d.line(dash + [a], fill="#A8E05E", width=round(2 * k), joint="curve"); dash = []
+        run += math.dist(a, b)
+    if dash: d.line(dash, fill="#A8E05E", width=round(2 * k), joint="curve")
+    d.ellipse([c - 13 * k, c - 7 * k, c + 13 * k, c + 7 * k], fill=(168, 224, 94, 230))
+    im.alpha_composite(sp.rotate(30, resample=Image.BICUBIC, center=(c, c)))
+    ImageDraw.Draw(im).ellipse([c - 2.6 * k, c - 2.6 * k, c + 2.6 * k, c + 2.6 * k], fill="#0B0B0B")
+    return im.resize((px, px), Image.LANCZOS)
 
 
 def bandeja():
