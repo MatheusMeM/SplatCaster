@@ -12,6 +12,7 @@ from PIL import Image, ImageFilter, ImageOps, ImageStat
 sys.path.insert(0, str(Path(__file__).parent))
 import splat_runner as R  # GROUPS, state(), sdir(), COLMAP, LFS
 import plano  # aba Plano: estado.md, documentos .md, processos e GPU
+import saber  # lições, papers, Ask
 
 HERE = Path(__file__).parent
 PORT = 8765
@@ -1434,6 +1435,14 @@ class H(SimpleHTTPRequestHandler):
                 return self.send_json(plano.agora() | dict(trava=R.gpu_lock().exists(), fila_rodando=sum(j["status"] == "rodando" for j in jobs),
                                                            fila_espera=sum(j["status"] == "na_fila" for j in jobs),
                                                            pausada=pausa_arq().exists(), vram=aviso_vram_fila(plano.agora().get("gpu"))))
+            if u.path == "/api/licoes":
+                return self.send_json(dict(licoes=saber.licoes()))
+            if u.path == "/api/papers":
+                return self.send_json(dict(papers=saber.papers(), status=saber.STATUS))
+            if u.path == "/api/papers/novos":
+                return self.send_json(dict(papers=saber.papers_novos(), busca=saber.BUSCA))
+            if u.path == "/api/ask":
+                return self.send_json(saber.ask(q.get("q", ""), sys.modules[__name__]))
             if u.path == "/api/plano":
                 return self.send_json(plano.plano_json())
             if u.path == "/api/doc":
@@ -1442,6 +1451,8 @@ class H(SimpleHTTPRequestHandler):
                 return self.send_json(runs_json(q["g"], q["n"]))
         except (KeyError, FileNotFoundError, StopIteration) as e:
             return self.send_json(dict(error=str(e)), 404)
+        except RuntimeError as e:  # arXiv fora do ar, por exemplo
+            return self.send_json(dict(error=str(e)), 502)
         self._static = True
         return super().do_GET()
 
@@ -1481,6 +1492,15 @@ class H(SimpleHTTPRequestHandler):
                 return self.send_json(salvar_presets(json.loads(body or b"[]")))
             if u.path == "/api/modelos/baixar":  # o usuário confirmou na página (~50 MB do GitHub)
                 return self.send_json(baixar_onnx(onnx_faltando(q["preset"])))
+            if u.path == "/api/licoes":
+                return self.send_json(saber.licao_salvar(json.loads(body or b"{}")))
+            if u.path == "/api/licoes/apagar":
+                return self.send_json(saber.licao_apagar(q["id"]))
+            if u.path == "/api/papers":
+                d = json.loads(body or b"{}")
+                return self.send_json(saber.paper_editar(d["id"], d.get("status"), d.get("nota")) if d.get("id") else saber.paper_add(d.get("ref"), d.get("titulo")))
+            if u.path == "/api/papers/apagar":
+                return self.send_json(saber.paper_apagar(q["id"]))
             if u.path == "/api/fila/ordem":
                 return self.send_json(fila_ordem(json.loads(body or b"{}").get("ids") or []))
             if u.path == "/api/fila/pausa":
