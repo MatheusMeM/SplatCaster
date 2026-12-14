@@ -44,6 +44,10 @@ python -m pip install pillow pillow-heif numpy scipy markdown pystray
    | `estudos` | Root of your study folders (optional) |
    | `midias` | Extra media folders (optional) |
    | `tags` | Tag file (optional, default `<root>/tags.json`) |
+   | `vram_job_mb` | VRAM a training job needs, for the warning (optional, default 6000) |
+   | `licoes`, `papers` | Lesson and paper lists (optional, default `<root>/licoes.json`, `<root>/papers.json`) |
+   | `papers_busca` | arXiv query for "Find new" (optional, default `abs:"gaussian splatting"`) |
+   | `ask_llm` | Local OpenAI-compatible model for Ask, `{"url": ".../v1/chat/completions", "model": "..."}` (optional, off by default) |
 
    To keep the file elsewhere, set the environment variable `SPLATCASTER_CONFIG` to its path.
 2. Copy `presets.example.json` to `<root>/presets.json` if you want to edit presets. Without it, the example presets are used.
@@ -63,11 +67,13 @@ python -m pip install pillow pillow-heif numpy scipy markdown pystray
 | `dashboard.py` | HTTP server, JSON API, queue loop |
 | `splat_runner.py` | Config, catalog, scene state, COLMAP and LichtFeld stages |
 | `plano.py` | Study plans (`estado.md`), documents, processes and GPU |
+| `saber.py` | Lessons, papers (arXiv) and Ask |
+| `mcp_server.py` | MCP endpoint for agents |
 | `painel.pyw` | Tray app |
 | `web/index.html`, `web/splatcaster.js`, `web/splatcaster.css` | Main interface |
 | `web/locales/*.json` | Interface strings |
 | `web/*.html` | Detail pages |
-| `test_*.py` | Assert-only tests: `python test_fila.py` |
+| `test_*.py` | Assert-only tests: `python test_fila.py`, and `python saber.py` runs its self-test |
 
 The API is plain JSON over GET and POST. POST requests need the header `X-Painel: 1` and a localhost `Host`.
 
@@ -75,15 +81,34 @@ The API is plain JSON over GET and POST. POST requests need the header `X-Painel
 
 Copy `web/locales/en.json` to `web/locales/xx.json`, translate the values, and add the language to the list in `web/splatcaster.js`. Keys that are missing fall back to English. Plural keys take an object with `one` and `other`.
 
-## Roadmap
+## Queue
 
-These parts of the design are not built yet:
+- Drag a waiting job (or use the arrows on a phone) to change the order. The order is saved in `fila.json` and the queue loop follows it.
+- **Pause queue** stops new jobs from starting. Running jobs finish. The pause is the file `<root>/fila.pausa`, so it survives a restart.
+- Before the next GPU job starts, the app compares free VRAM with `vram_job_mb` and names the programs that hold VRAM (Windows GPU counters; `nvidia-smi` shows N/A per process under WDDM). This is a warning only. The queue does not wait for it.
+- One GPU job runs at a time. There is no temperature limit.
 
-- Drag to reorder the queue, pause the queue.
-- VRAM warning before a job starts.
+## Knowledge
+
+- **Ask** searches projects, failed jobs and the end of their logs, lessons, papers and the study documents. It returns the matching passages, each with its link. There is no language model unless you set `ask_llm` to a local OpenAI-compatible server (llama.cpp `llama-server`, for example). Type `?` and a question in the top search box to ask from any screen.
+- **Lessons**: short text, optional project and an evidence link (URL, log or document path).
+- **Papers**: add by arXiv id or URL (title, authors and abstract come from the arXiv API), set the status (watching, testing, tested, dropped) and a note. **Find new** lists the latest arXiv papers for `papers_busca` that are not on your list.
+
+## Agents (MCP)
+
+The app serves MCP on its own port: `http://127.0.0.1:8765/mcp` (Streamable HTTP, JSON responses, protocol 2026-07-28 and the 2025 revisions). Client config:
+
+```json
+{ "mcpServers": { "splatcaster": { "type": "http", "url": "http://127.0.0.1:8765/mcp" } } }
+```
+
+Claude Code: `claude mcp add --transport http splatcaster http://127.0.0.1:8765/mcp`
+
+Tools: `list_projects`, `get_queue`, `gpu_status`, `read_log`, `list_presets`, `list_tags`, `enqueue`, `reorder_queue`, `pause_queue`, `cancel_job` (marked destructive), `list_lessons`, `add_lesson`, `list_papers`, `add_paper`, `set_paper_status`, `find_new_papers`, `ask`. Jobs go through the queue, so its rules hold. No tool deletes or installs anything. The endpoint accepts only local `Host`, no foreign `Origin` and `Content-Type: application/json`. Every tool call is logged in `<root>/agentes.jsonl` and shown on the Agents screen.
+
+## Not built yet
+
 - Rule toggles in the queue view.
-- Lessons learned per project and a list of papers to watch in Knowledge.
-- Agent access (MCP) and an "Ask" box.
 - English text in the detail pages and in logs.
 
 ## License
