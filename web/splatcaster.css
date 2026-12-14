@@ -316,3 +316,10 @@ body.arrastando .main{outline:2px dashed var(--pri);outline-offset:-8px}
  .main{overflow:visible}
  .pop,.dlg{left:0;right:0;bottom:0;transform:none}
 }
+/* your AI model: settings form and chat */
+.mck{display:flex;gap:8px;align-items:flex-start;font-size:13px;margin-top:8px;cursor:pointer} .mck input{margin-top:3px}
+.chat{display:flex;flex-direction:column;gap:8px;max-height:46vh;overflow:auto;margin:10px 0 0}
+.chat .msg{max-width:88%;padding:9px 12px;border-radius:11px;background:var(--s1);border:1px solid var(--l18);white-space:pre-wrap;overflow-wrap:anywhere;font-size:13.5px}
+.chat .msg.eu{align-self:flex-end;background:var(--s2,var(--s1));border-color:var(--l30,var(--l18))}
+.chat .acs{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px}
+.lf>.inp,.lf>select.inp{flex:none}

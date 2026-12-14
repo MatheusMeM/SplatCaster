@@ -45,7 +45,7 @@
   const COR = ["#A8E05E", "#B7AED9", "#E8B25A", "#7FB7E8", "#E8837A", "#8a8680"];
 
   // ---- data
-  let S = null, TG = {tags: {}, of: {}}, C = null, A = null, PL = null, PR = null, LI = null, PA = null, NV = null, AK = null, AG = null;
+  let S = null, TG = {tags: {}, of: {}}, C = null, A = null, PL = null, PR = null, LI = null, PA = null, NV = null, AK = null, AG = null, MD = null, CH = [], CHo = false;  // MD: user's model settings; CH: chat with it
   const key = s => s.group + "/" + s.name;
   const jobs = s => s.jobs || [];
   const busy = s => [s.prep, s.sfm, s.train].includes("rodando") || jobs(s).some(j => j.status === "rodando");
@@ -292,6 +292,7 @@
     const url = AG.url.replace(/:\d+\//, `:${location.port || 80}/`), cfg = JSON.stringify({mcpServers: {splatcaster: {type: "http", url}}}, null, 2);
     const TIPO = {read: ["ok", "a.read"], run: ["ex", "a.run"], stop: ["no", "a.stop"]};
     return `<div class="hd"><div><span class="lbl">${t("a.summary", {url: url.replace(/^https?:\/\//, "")})}</span><h1>${t("nav.agents")}</h1></div></div>
+      ${MD ? `<div class="fq">${modeloCard()}${chatCard()}</div>` : ""}
       <div class="fq"><div class="card"><span class="lbl">${t("a.connect")}</span><div class="sub" style="margin:8px 0">${t("a.connecttxt")}</div>
         <pre class="cfg" id="mcpcfg">${esc(cfg)}</pre><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="b sm p" data-copia="mcpcfg">${t("a.copy")}</button></div>
         <pre class="cfg" id="mcpcli">claude mcp add --transport http splatcaster ${esc(url)}</pre><button class="b sm" data-copia="mcpcli">${t("a.copy")}</button>
@@ -300,6 +301,31 @@
         <div class="sub" style="margin-top:10px">${t("a.rules")}</div></div></div>
       <div class="card"><span class="lbl">${t("a.log")}</span>${AG.log.length ? AG.log.map(l => `<div class="hq"><span class="dot ${l.ok ? "" : "s"}"></span><b>${esc(l.tool)}</b><span class="sub">${esc(l.cliente)}</span>
         <span class="rs ${l.ok ? "ok" : "fail"}" title="${esc(l.erro || "")}">${l.ok ? "ok" : esc((l.erro || "").slice(0, 60))}</span><span class="lbl">${esc(JSON.stringify(l.args).slice(0, 80))}</span><span class="lbl">${hm(l.t)}</span></div>`).join("") : `<div class="sub" style="margin-top:10px">${t("a.nolog")}</div>`}</div>`;
+  }
+
+  function modeloCard() {  // any OpenAI-compatible server: local (Ollama, LM Studio, llama.cpp, vLLM) or a cloud endpoint
+    const pv = MD.provedores.find(p => p.url && MD.url && MD.url.startsWith(p.url))?.id || (MD.url ? "outro" : "ollama");
+    return `<div class="card"><span class="lbl">${t("m.title")}</span><div class="sub" style="margin:8px 0">${t("m.txt")}</div>
+      <form data-modelo class="lf">
+        <label class="lbl">${t("m.provider")}</label><select class="inp" name="prov">${MD.provedores.map(p => `<option value="${esc(p.id)}" data-url="${esc(p.url)}"${p.id === pv ? " selected" : ""}>${esc(p.nome)}</option>`).join("")}</select>
+        <label class="lbl">${t("m.url")}</label><input class="inp" name="url" value="${esc(MD.url || MD.provedores.find(p => p.id === pv)?.url || "")}" placeholder="http://127.0.0.1:11434/v1" autocomplete="off">
+        <label class="lbl">${t("m.model")}</label><div style="display:flex;gap:8px"><input class="inp" name="model" list="mdlista" value="${esc(MD.model || "")}" placeholder="qwen3:8b" autocomplete="off" style="flex:1"><button type="button" class="b sm" data-mlista>${t("m.list")}</button></div>
+        <datalist id="mdlista">${(MD.lista || []).map(m => `<option value="${esc(m)}">`).join("")}</datalist>
+        <label class="lbl">${t("m.key")}</label><input class="inp" name="key" type="password" placeholder="${esc(MD.tem_chave ? t("m.keysaved") : t("m.keyopt"))}" autocomplete="off">
+        <label class="mck"><input type="checkbox" name="pode_mudar"${MD.pode_mudar ? " checked" : ""}> ${t("m.canrun")}</label>
+        <label class="mck"><input type="checkbox" name="pode_cancelar"${MD.pode_cancelar ? " checked" : ""}> ${t("m.canstop")}</label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><button class="b p sm">${t("k.save")}</button><button type="button" class="b sm" data-mteste>${t("m.test")}</button>
+          ${MD.tem_chave ? `<button type="button" class="b sm" data-mchave>${t("m.delkey")}</button>` : ""}</div>
+        ${MD.msg ? `<div class="${MD.msg.ok ? "sub" : "warn"}" style="margin-top:8px">${esc(MD.msg.txt)}</div>` : ""}
+      </form><div class="sub" style="margin-top:10px">${t("m.keynote")}</div></div>`;
+  }
+  function chatCard() {
+    const acao = a => `<span class="pill ${a.ok ? "ok" : "no"}" title="${esc(a.erro || JSON.stringify(a.args))}">${esc(a.tool)}${a.ok ? "" : " ✕"}</span>`;
+    return `<div class="card"><span class="lbl">${t("m.chat")}${MD.model ? " · " + esc(MD.model) : ""}</span>
+      <div class="chat">${CH.length ? CH.map(m => `<div class="msg ${m.role === "user" ? "eu" : ""}">${m.acoes?.length ? `<div class="acs">${m.acoes.map(acao).join("")}</div>` : ""}<div>${esc(m.content)}</div></div>`).join("")
+        : `<div class="sub">${MD.url ? t("m.chathint") : t("m.nomodel")}</div>`}${CHo ? `<div class="msg"><div class="sub">${t("m.thinking")}</div></div>` : ""}</div>
+      <form data-chat class="askf"><input class="inp" name="q" placeholder="${esc(t("m.chatph"))}" autocomplete="off"${MD.url ? "" : " disabled"}><button class="b p sm"${MD.url && !CHo ? "" : " disabled"}>${t("m.send")}</button></form>
+      <div class="sub" style="margin-top:8px">${t("m.tools", {n: MD.tools.length})}</div></div>`;
   }
 
   // ---- Settings
@@ -322,16 +348,17 @@
   const TELA = {projects: projetos, queue: fila, methods: metodos, knowledge: saber, agents: agentes, settings: ajustes};
   let sig = "";
   const campo = e => Object.keys(e.form.dataset)[0] + "." + e.name;
+  document.addEventListener("change", e => { const o = e.target.matches?.("[data-modelo] [name=prov]") && e.target.selectedOptions[0]; if (o) e.target.form.url.value = o.dataset.url; });
   function render(force) {
     const r = rota(), html = TELA[r](), ag = agora(), s = r + html + ag;
     if (!force && s === sig) return;
     sig = s;
     // a background redraw (poll, data load) keeps what the user typed and where the caret was; a user action (force) does not
     const ae = document.activeElement, foco = !force && ae?.form && $("main").contains(ae) && campo(ae), car = foco && [ae.selectionStart, ae.selectionEnd];
-    const vals = force ? new Map() : new Map([...$("main").querySelectorAll("form [name]")].map(e => [campo(e), e.value]));
+    const vals = force ? new Map() : new Map([...$("main").querySelectorAll("form [name]")].map(e => [campo(e), e.type === "checkbox" ? e.checked : e.value]));
     const y = $("main").scrollTop;
     $("main").innerHTML = html; $("agora").innerHTML = ag; $("main").scrollTop = y;
-    for (const e of $("main").querySelectorAll("form [name]")) if (vals.has(campo(e))) e.value = vals.get(campo(e));
+    for (const e of $("main").querySelectorAll("form [name]")) if (vals.has(campo(e))) e[e.type === "checkbox" ? "checked" : "value"] = vals.get(campo(e));
     if (foco) { const e = [...$("main").querySelectorAll("form [name]")].find(e => campo(e) === foco); e?.focus(); try { e?.setSelectionRange(...car); } catch (x) {} }
     selbar();
   }
@@ -353,7 +380,7 @@
     tudo();
     if (rota() === "knowledge" && !PL) { try { PL = await P.get("/api/plano"); } catch (e) { PL = {estados: [], docs: []}; } render(); }
     if (rota() === "knowledge") carregaSaber();
-    if (rota() === "agents") { try { AG = await P.get("/api/agentes"); } catch (e) {} render(); }
+    if (rota() === "agents") { try { [AG, MD] = await Promise.all([P.get("/api/agentes"), P.get("/api/modelo")]); } catch (e) {} render(); }
     if (rota() === "methods" && !PR) { try { PR = await P.get("/api/presets"); } catch (e) { PR = {presets: []}; } render(); }
     if (rota() === "queue") pollFila();
   }
@@ -434,6 +461,19 @@
     if (el.closest("[data-novos]")) { NV = 0; render(true); try { NV = await P.get("/api/papers/novos"); } catch (x) { NV = {erro: x.message, papers: []}; } return render(true); }
     const pa = el.closest("[data-padd]");
     if (pa) { pa.disabled = true; try { await P.api("/api/papers", JSON.stringify({ref: pa.dataset.padd})); NV.papers = NV.papers.filter(p => p.id !== pa.dataset.padd); } catch (x) { alert(x.message); } return carregaSaber(); }
+    if (el.closest("[data-mteste]")) {
+      const f = el.closest("form"); if (!await salvaModelo(f)) return;
+      MD = {...MD, msg: {ok: true, txt: t("loading")}}; render(true);
+      try { const r = await P.api("/api/modelo/teste", "{}"); MD = {...MD, msg: {ok: true, txt: t("m.testok", {ms: r.ms, r: r.resposta})}}; }
+      catch (x) { MD = {...MD, msg: {ok: false, txt: x.message}}; }
+      return render(true);
+    }
+    if (el.closest("[data-mlista]")) {
+      const f = el.closest("form"); if (!await salvaModelo(f)) return;
+      try { MD = {...MD, lista: (await P.get("/api/modelo/lista")).modelos, msg: {ok: true, txt: t("m.listed")}}; } catch (x) { MD = {...MD, msg: {ok: false, txt: x.message}}; }
+      return render(true);
+    }
+    if (el.closest("[data-mchave]")) return salvaModelo(el.closest("form"), {apagar_chave: true});
     const cp = el.closest("[data-copia]");
     if (cp) { await navigator.clipboard.writeText($(cp.dataset.copia).textContent).catch(() => {}); cp.textContent = t("a.copied"); return; }
     const pz = el.closest("[data-pausa]");
@@ -473,6 +513,15 @@
   document.addEventListener("submit", async e => {
     const f = e.target; e.preventDefault();
     if (f.matches("[data-ask]")) return pergunta(f.q.value);
+    if (f.matches("[data-modelo]")) return salvaModelo(f);
+    if (f.matches("[data-chat]")) {
+      const q = f.q.value.trim(); if (!q || CHo) return;
+      CH.push({role: "user", content: q}); CHo = true; render(true);
+      try { const r = await P.api("/api/chat", JSON.stringify({historico: CH.map(({role, content}) => ({role, content}))})); CH.push({role: "assistant", content: r.resposta || "…", acoes: r.acoes}); }
+      catch (x) { CH.push({role: "assistant", content: x.message, acoes: []}); }
+      CHo = false; try { AG = await P.get("/api/agentes"); } catch (x) {} render(true); $("main").querySelector(".chat")?.lastElementChild?.scrollIntoView({block: "nearest"});
+      return pollFila();
+    }
     if (f.matches("[data-licao]")) {
       const [g, ...n] = (f.proj.value || "").split("/");
       try { await P.api("/api/licoes", JSON.stringify({id: f.lid.value || undefined, texto: f.texto.value, prova: f.prova.value, g: g || null, n: n.join("/") || null})); LI = {...LI, form: false, edita: null}; render(true); }
@@ -481,6 +530,11 @@
     }
     if (f.matches("[data-paper]")) { f.querySelector("button").disabled = true; f.querySelector("button").textContent = t("loading"); try { await P.api("/api/papers", JSON.stringify({ref: f.ref.value})); } catch (x) { f.querySelector("button").disabled = false; f.querySelector("button").textContent = t("k.add"); return alert(x.message); } return carregaSaber(); }
   });
+  const formModelo = f => ({url: f.url.value, model: f.model.value, key: f.key.value || undefined, pode_mudar: f.pode_mudar.checked, pode_cancelar: f.pode_cancelar.checked});
+  async function salvaModelo(f, extra) {  // saves; returns false and shows the error when it fails
+    try { MD = {...MD, ...await P.api("/api/modelo", JSON.stringify({...formModelo(f), ...extra})), msg: {ok: true, txt: t("m.saved")}}; MD = {...MD, ...await P.get("/api/modelo")}; render(true); return true; }
+    catch (x) { MD = {...MD, msg: {ok: false, txt: x.message}}; render(true); return false; }
+  }
   async function ordena(ids) { try { await P.api("/api/fila/ordem", JSON.stringify({ids})); } catch (x) { alert(x.message); } return pollFila(); }
   let arr = null;  // queue row being dragged
   document.addEventListener("dragstart", e => { const r = e.target.closest?.(".jq[data-jid]"); if (r) { arr = r; r.classList.add("arr"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", r.dataset.jid); } });

@@ -47,7 +47,6 @@ python -m pip install pillow pillow-heif numpy scipy markdown pystray
    | `vram_job_mb` | VRAM a training job needs, for the warning (optional, default 6000) |
    | `licoes`, `papers` | Lesson and paper lists (optional, default `<root>/licoes.json`, `<root>/papers.json`) |
    | `papers_busca` | arXiv query for "Find new" (optional, default `abs:"gaussian splatting"`) |
-   | `ask_llm` | Local OpenAI-compatible model for Ask, `{"url": ".../v1/chat/completions", "model": "..."}` (optional, off by default) |
 
    To keep the file elsewhere, set the environment variable `SPLATCASTER_CONFIG` to its path.
 2. Copy `presets.example.json` to `<root>/presets.json` if you want to edit presets. Without it, the example presets are used.
@@ -69,6 +68,7 @@ python -m pip install pillow pillow-heif numpy scipy markdown pystray
 | `plano.py` | Study plans (`estado.md`), documents, processes and GPU |
 | `saber.py` | Lessons, papers (arXiv) and Ask |
 | `mcp_server.py` | MCP endpoint for agents |
+| `modelo.py` | The user's own AI model: settings, test, chat with the tools; `python modelo.py` runs its self-test |
 | `painel.pyw` | Tray app |
 | `web/index.html`, `web/splatcaster.js`, `web/splatcaster.css` | Main interface |
 | `web/locales/*.json` | Interface strings |
@@ -90,9 +90,28 @@ Copy `web/locales/en.json` to `web/locales/xx.json`, translate the values, and a
 
 ## Knowledge
 
-- **Ask** searches projects, failed jobs and the end of their logs, lessons, papers and the study documents. It returns the matching passages, each with its link. There is no language model unless you set `ask_llm` to a local OpenAI-compatible server (llama.cpp `llama-server`, for example). Type `?` and a question in the top search box to ask from any screen.
+- **Ask** searches projects, failed jobs and the end of their logs, lessons, papers and the study documents. It returns the matching passages, each with its link. With your AI model set up (see below), the model also writes an answer that cites the passages. Type `?` and a question in the top search box to ask from any screen.
 - **Lessons**: short text, optional project and an evidence link (URL, log or document path).
 - **Papers**: add by arXiv id or URL (title, authors and abstract come from the arXiv API), set the status (watching, testing, tested, dropped) and a note. **Find new** lists the latest arXiv papers for `papers_busca` that are not on your list.
+
+## Your own AI model
+
+Each person who installs SplatCaster can plug in their own model and let it run the app. Open **Agents** and fill in **Your AI model**:
+
+| Server | API URL |
+|---|---|
+| Ollama | `http://127.0.0.1:11434/v1` |
+| LM Studio | `http://127.0.0.1:1234/v1` |
+| llama.cpp `llama-server` | `http://127.0.0.1:8080/v1` |
+| vLLM | `http://127.0.0.1:8000/v1` |
+| Cloud provider | its OpenAI-compatible URL, plus an API key |
+
+Any server with the OpenAI chat-completions API and tool calling works. **Test** sends one message, **List models** reads `/models`. Then talk to the model on the same screen: it reads projects, the queue, the GPU and logs, and acts with the same tools as MCP agents.
+
+- Reading is always allowed. Changing the queue and the lists, and cancelling jobs, are two separate switches, off by default.
+- Every tool call goes to the agents log with the model name.
+- The settings and the API key stay in `<root>/modelo.json` on that PC. The key is never sent back to the page.
+- The model also writes the Ask answers.
 
 ## Agents (MCP)
 
