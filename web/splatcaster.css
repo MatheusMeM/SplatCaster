@@ -290,6 +290,7 @@ input.inp{background:transparent;color:var(--fg);outline:0;width:100%}
 .tr{height:auto;display:flex;flex-direction:column;gap:6px}
 .tr div{position:relative;height:30px}
 .jq .xx,.hq .lk a{cursor:pointer} .jq .xx:hover{color:var(--err)}
+.jq[draggable] .hdl{cursor:grab} .jq.arr{opacity:.45} .jq .mv{width:22px;color:var(--label);font-size:10px;cursor:pointer;text-align:center} .jq .mv:hover{color:var(--pri)} span.mv{cursor:default}
 .vazio{color:var(--label);padding:24px;text-align:center;border:1px dashed var(--l18);border-radius:12px}
 .lg2{cursor:pointer;width:100%;text-align:left}
 .docs a{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--l10);font-size:13.5px}

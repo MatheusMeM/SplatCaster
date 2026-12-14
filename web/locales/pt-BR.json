@@ -170,5 +170,14 @@
   "one": "Criar e enviar {n} foto",
   "other": "Criar e enviar {n} fotos"
  },
- "np.sending": "enviando {f} de {n}"
+ "np.sending": "enviando {f} de {n}",
+ "q.paused": "pausada",
+ "q.pause": "Pausar fila",
+ "q.resume": "Retomar fila",
+ "q.pausedtxt": "Fila pausada. O que já roda termina; nada novo começa até você retomar.",
+ "q.drag": "arraste para reordenar",
+ "q.up": "Subir",
+ "q.down": "Descer",
+ "q.vram": "Só {free} GB de VRAM livres. {job} precisa de uns {need} GB e pode ficar sem memória.",
+ "q.vramapps": "Usando VRAM: {apps}."
 }

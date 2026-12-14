@@ -170,5 +170,14 @@
   "one": "Create and send {n} photo",
   "other": "Create and send {n} photos"
  },
- "np.sending": "sending {f} of {n}"
+ "np.sending": "sending {f} of {n}",
+ "q.paused": "paused",
+ "q.pause": "Pause queue",
+ "q.resume": "Resume queue",
+ "q.pausedtxt": "Queue paused. Running jobs finish; nothing new starts until you resume.",
+ "q.drag": "drag to reorder",
+ "q.up": "Move up",
+ "q.down": "Move down",
+ "q.vram": "Only {free} GB of VRAM free. {job} needs about {need} GB and may run out of memory.",
+ "q.vramapps": "Using VRAM: {apps}."
 }

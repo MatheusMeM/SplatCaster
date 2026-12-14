@@ -1182,7 +1182,8 @@ def controle():
         est = estimativa(sc, etapa, tip)
         it = dict(g=g, n=base["name"], titulo=(base.get("titulo") or base["name"]) + (f" · {sc['name']}" if teste else ""),
                   preset=sc["name"] if teste else None, etapa=etapa, origem=origem,
-                  status="rodando" if rodando else "na_fila", est=round(est), id=j and j["id"], espera=j and j.get("espera"))
+                  status="rodando" if rodando else "na_fila", est=round(est), id=j and j["id"], espera=j and j.get("espera"),
+                  ordem=j and ordem(j))
         if rodando:
             fase = etapa if not teste else "lichtfeld" if (R.sdir(sc) / "train.log").exists() else "colmap"
             pr = progresso(sc, fase)

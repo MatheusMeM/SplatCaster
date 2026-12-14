@@ -111,7 +111,7 @@
     $("sb").innerHTML = `<span><span class="dot ${A ? "" : "s"}"></span> ${A ? t("sb.server") : t("sb.offline")}</span>`
       + (g ? `<span>${esc(g.nome.replace(/NVIDIA GeForce |Laptop GPU/g, "").trim())} <b>${g.uso} %</b></span>`
         + `<span>VRAM <b>${fmt(g.mem_mb / 1024, 1)}/${fmt(g.mem_total_mb / 1024)} GB</b></span><span><b>${g.temp} °C</b></span>` : "")
-      + (A ? `<span>${t("sb.queue", {run: A.fila_rodando, wait: A.fila_espera})}</span>` : "")
+      + (A ? `<span>${t("sb.queue", {run: A.fila_rodando, wait: A.fila_espera})}${A.pausada ? " · " + t("q.paused") : ""}</span>` : "")
       + `<span style="margin-left:auto">${esc(lang.toUpperCase())}</span>`;
   }
 
@@ -177,14 +177,23 @@
         <b class="t">${esc(i.titulo)}</b><div class="pb"><i style="width:${Math.round(100 * (i.frac || 0))}%"></i></div>
         <div class="kv"><span>${esc(i.passo || t("q.starting"))}</span><span>${t("q.ends")} <b>${hm(i.fim)}</b></span></div></div>`).join("")
       : `<div class="card"><span class="lbl">${t("q.running")}</span><div class="sub" style="margin-top:8px">${C ? t("q.idle") : t("loading")}</div></div>`)
+      + vramAviso()
       + (g ? `<div class="gpu"><div><span class="lbl">GPU</span><b>${g.uso}%</b></div><div><span class="lbl">VRAM</span><b>${fmt(g.mem_mb / 1024, 1)}</b></div><div><span class="lbl">${t("temp")}</span><b>${g.temp}°</b></div></div>` : "")
       + (W.length ? `<span class="lbl">${t("q.next")} · ${fmt(W.length)}</span><div class="feed">${W.slice(0, 5).map((i, n) => `<div class="ev"><span class="av">${n + 1}</span><div><b>${esc(i.titulo)}</b><small>${t("step." + i.etapa)} · ${t("q.starts", {t: hm(i.inicio_prev)})}</small></div></div>`).join("")}</div>` : "");
+  }
+
+  function vramAviso() {  // /api/agora: free VRAM below what the next GPU job needs. Warning only, the queue does not wait for it.
+    const v = A?.vram; if (!v) return "";
+    const apps = v.apps.map(a => `${a.nome} ${fmt(a.mb / 1024, 1)} GB`).join(", ");
+    return `<div class="warn">${t("q.vram", {free: fmt(v.livre_mb / 1024, 1), need: fmt(v.precisa_mb / 1024, 1), job: v.n})}${apps ? " " + t("q.vramapps", {apps}) : ""}</div>`;
   }
 
   // ---- Queue
   function fila() {
     if (!C) return `<div class="hd"><div><h1>${t("nav.queue")}</h1></div></div><div class="vazio">${t("loading")}</div>`;
-    const T = Object.values(C.faixas).flat(), R = T.filter(i => i.status === "rodando"), W = T.filter(i => i.status !== "rodando");
+    const T = Object.values(C.faixas).flat(), R = T.filter(i => i.status === "rodando");
+    const W = T.filter(i => i.status !== "rodando").sort((a, b) => (a.ordem ?? Infinity) - (b.ordem ?? Infinity));  // queue order; batch items last
+    const ids = W.filter(i => i.id).map(i => i.id);
     const t0 = C.agora, t1 = Math.max(C.fim || 0, t0 + 1800), x = ts => Math.max(0, Math.min(100, 100 * (ts - t0) / (t1 - t0)));
     const lanes = Object.entries(C.faixas).filter(([, L]) => L.length);
     const tl = T.length ? `<div class="tl2"><div class="ag2">${[0, 1, 2, 3, 4].map(k => `<span>${hm(t0 + k * (t1 - t0) / 4)}</span>`).join("")}</div><div class="tr">
@@ -198,8 +207,10 @@
       <div class="kv"><span>${t("q.left", {t: dur(i.resta)})}</span><span>${t("q.ends")} <b>${hm(i.fim)}</b></span></div>
       <div style="display:flex;gap:8px;margin-top:12px"><a class="b sm" href="${log(i)}" target="_blank">${t("q.log")}</a>${i.id ? `<button class="b sm g" style="color:var(--err)" data-cancel="${esc(i.id)}">${t("q.cancel")}</button>` : `<span class="lbl" style="align-self:center">${t("q.external")}</span>`}</div></div>`).join("")
       || `<div class="card"><span class="lbl">${t("q.running")}</span><div class="sub" style="margin-top:10px">${t("q.idle")}</div></div>`;
-    const prox = `<div class="card"><div class="kv"><span class="lbl">${t("q.next")}</span><span class="lbl">${t("q.start")}</span></div>
-      ${W.length ? W.map((i, n) => `<div class="jq"><span class="ix">${n + 1}</span><div class="th" style="width:52px;height:38px;${th(i.g, i.n)}"></div><div class="nm"><b>${esc(i.titulo)}</b><small>${t("step." + i.etapa)} · ~${dur(i.est)}${i.espera ? " · " + esc(i.espera) : ""}</small></div><span class="ini">${hm(i.inicio_prev)}</span>${i.id ? `<button class="xx" data-cancel="${esc(i.id)}" title="${esc(t("q.remove"))}">✕</button>` : ""}</div>`).join("")
+    const mv = (i, d) => { const k = ids.indexOf(i.id) + d; return i.id && k >= 0 && k < ids.length ? `<button class="mv" data-mover="${esc(i.id)}" data-d="${d}" title="${esc(t(d < 0 ? "q.up" : "q.down"))}">${d < 0 ? "▲" : "▼"}</button>` : `<span class="mv"></span>`; };
+    const prox = `<div class="card"><div class="kv"><span class="lbl">${t("q.next")}${ids.length > 1 ? " · " + t("q.drag") : ""}</span><span class="lbl">${t("q.start")}</span></div>
+      ${C.pausada ? `<div class="warn">${t("q.pausedtxt")}</div>` : ""}${vramAviso()}
+      ${W.length ? W.map((i, n) => `<div class="jq"${i.id ? ` draggable="true" data-jid="${esc(i.id)}"` : ""}><span class="hdl">${i.id ? "⋮⋮" : ""}</span><span class="ix">${n + 1}</span><div class="th" style="width:52px;height:38px;${th(i.g, i.n)}"></div><div class="nm"><b>${esc(i.titulo)}</b><small>${t("step." + i.etapa)} · ~${dur(i.est)}${i.espera ? " · " + esc(i.espera) : ""}</small></div><span class="ini">${C.pausada ? "—" : hm(i.inicio_prev)}</span>${mv(i, -1)}${mv(i, 1)}${i.id ? `<button class="xx" data-cancel="${esc(i.id)}" title="${esc(t("q.remove"))}">✕</button>` : ""}</div>`).join("")
         : `<div class="sub" style="margin-top:10px">${t("q.empty")}</div>`}</div>`;
     const OK = {ok: "ok", falhou: "fail", cancelado: ""};
     const hist = `<div class="card"><span class="lbl">${t("q.history")}</span>${(C.historico || []).slice(0, 12).map(j => `<div class="hq"><span class="dot ${j.status === "ok" ? "" : "s"}"></span><b>${esc(j.n)}</b><span class="sub">${t("step." + j.etapa)}</span>
@@ -207,7 +218,7 @@
       <span class="lbl">${hm(j.fim)}</span><span class="lk"><a href="${log(j)}" target="_blank">${t("q.log")}</a></span></div>`).join("") || `<div class="sub" style="margin-top:10px">${t("q.nohistory")}</div>`}</div>`;
     const regras = `<div class="card"><span class="lbl">${t("q.rules")}</span>
       ${["rule.gpu", "rule.colmap", "rule.order"].map(r => `<div class="rg"><span>${t(r)}</span><span class="pill">${t("rule.always")}</span></div>`).join("")}</div>`;
-    return `<div class="hd"><div><span class="lbl">${T.length ? t("q.summary", {run: R.length, wait: W.length, end: hm(C.fim)}) : t("q.idle")}</span><h1>${t("nav.queue")}</h1></div></div>
+    return `<div class="hd"><div><span class="lbl">${T.length ? t("q.summary", {run: R.length, wait: W.length, end: hm(C.fim)}) : t("q.idle")}</span><h1>${t("nav.queue")}</h1></div><div class="r"><button class="b${C.pausada ? " p" : ""}" data-pausa="${C.pausada ? 0 : 1}">${t(C.pausada ? "q.resume" : "q.pause")}</button></div></div>
       ${tl}<div class="fq"><div style="display:flex;flex-direction:column;gap:14px">${run}</div>${prox}</div><div class="fq">${hist}${regras}</div>`;
   }
 
@@ -359,6 +370,11 @@
     if (el.closest("[data-novo]")) return abreNovo();
     const row = el.closest("[data-href]"); if (row && !el.closest("a,button")) return location.href = row.dataset.href;
     const lg = el.closest("[data-lang]"); if (lg) { localStorage.setItem("sc_lang", lg.dataset.lang); return location.reload(); }
+    const pz = el.closest("[data-pausa]");
+    if (pz) { try { await P.api(`/api/fila/pausa?on=${pz.dataset.pausa}`); } catch (x) { alert(x.message); } pollAgora(); return pollFila(); }
+    const mvb = el.closest("[data-mover]");
+    if (mvb) { const L = [...document.querySelectorAll(".jq[data-jid]")].map(r => r.dataset.jid), k = L.indexOf(mvb.dataset.mover), d = +mvb.dataset.d;
+      [L[k], L[k + d]] = [L[k + d], L[k]]; return ordena(L); }
     const cn = el.closest("[data-cancel]");
     if (cn) { if (!confirm(t("q.confirmcancel"))) return; try { await P.cancelar(cn.dataset.cancel); } catch (x) { alert(x.message); } return pollFila(); }
     if (el.closest("[data-run]")) {
@@ -377,6 +393,12 @@
       sel.clear(); return pollState();
     }
   });
+  async function ordena(ids) { try { await P.api("/api/fila/ordem", JSON.stringify({ids})); } catch (x) { alert(x.message); } return pollFila(); }
+  let arr = null;  // queue row being dragged
+  document.addEventListener("dragstart", e => { const r = e.target.closest?.(".jq[data-jid]"); if (r) { arr = r; r.classList.add("arr"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", r.dataset.jid); } });
+  document.addEventListener("dragover", e => { const r = arr && e.target.closest?.(".jq[data-jid]"); if (!r || r === arr) return;
+    e.preventDefault(); const b = r.getBoundingClientRect(); r.parentNode.insertBefore(arr, e.clientY > b.top + b.height / 2 ? r.nextSibling : r); });
+  document.addEventListener("dragend", () => { if (!arr) return; arr.classList.remove("arr"); arr = null; ordena([...document.querySelectorAll(".jq[data-jid]")].map(r => r.dataset.jid)); });
   document.addEventListener("change", e => { if (e.target.id === "ord") { V.ord = e.target.value; guarda(); render(true); } });
   $("q").addEventListener("input", e => { V.q = e.target.value.trim().toLowerCase(); if (rota() !== "projects") location.hash = "projects"; else render(true); });
   addEventListener("keydown", e => {
