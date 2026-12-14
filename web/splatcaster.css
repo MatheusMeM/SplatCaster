@@ -236,7 +236,7 @@ h2{font:500 18px/1.2 var(--display);margin:0}
  .rodape .b.p{flex:1}
  .log{font-size:10.5px;overflow-x:auto} .ativo>.card{min-width:0} .prog .kv span:nth-child(2){display:none}
  .prog .grande{font-size:34px}
- .fq,.sbg,.lic,.ajg{grid-template-columns:1fr} .sbg .card{grid-column:auto!important}
+ .fq,.sbg,.lic,.ajg{grid-template-columns:minmax(0,1fr)} .sbg .card{grid-column:auto!important}
  .tl2 .tr i{font-size:10px;padding:0 6px}
  .jq .hdl,.jq .who{display:none} .hq .sub,.hq .lbl{display:none} .hq .lk{min-width:0}
  .esq .pb{width:60px} .lc{min-height:0} .watch{flex-wrap:wrap} .watch .sub{margin-left:0}
@@ -294,6 +294,16 @@ input.inp{background:transparent;color:var(--fg);outline:0;width:100%}
 .vazio{color:var(--label);padding:24px;text-align:center;border:1px dashed var(--l18);border-radius:12px}
 .lg2{cursor:pointer;width:100%;text-align:left}
 .docs a{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--l10);font-size:13.5px}
+.ask{margin-bottom:14px} .askf{display:flex;gap:8px;margin:10px 0}
+.askf .inp,.lf .inp{flex:1;border:1px solid var(--l18);border-radius:9px;height:38px;padding:0 12px;background:var(--s1)} .lf textarea.inp{height:auto;padding:10px 12px;resize:vertical;font:inherit}
+.lf{display:flex;flex-direction:column;gap:8px;margin:10px 0} select.inp{background:var(--s1);border:1px solid var(--l18);border-radius:9px;height:38px;padding:0 8px}
+.hit,.lic1,.pap{display:flex;align-items:flex-start;gap:12px;padding:10px 0;border-top:1px solid var(--l10)} .hit .ix{font:500 12px var(--mono);color:var(--label);width:14px;padding-top:3px}
+.hit .nm,.lic1 .nm,.pap .nm{flex:1;min-width:0} .hit small,.lic1 small,.pap small{display:block;color:var(--label);font-size:12.5px;margin-top:4px;overflow-wrap:anywhere}
+.lic1 b,.pap b{font-weight:500} .lic1 small a,.hit a:hover,.pap a:hover{color:var(--pri)} .pap small.nt{color:var(--body);font-style:italic}
+.pap select.st{width:auto;height:30px;font-size:12px;flex:none} .lic1 .xx,.pap .xx{color:var(--label);cursor:pointer;padding:2px 4px} .lic1 .xx:hover,.pap .xx:hover{color:var(--pri)}
+.resp{white-space:pre-wrap;line-height:1.5;padding:12px;border:1px solid rgba(168,224,94,.35);border-radius:9px;margin-bottom:6px}
+.novos{border:1px dashed var(--l18);border-radius:9px;padding:6px 12px;margin:8px 0}
+pre.cfg{font:500 12px/1.5 var(--mono);background:var(--s1);border:1px solid var(--l18);border-radius:9px;padding:12px;overflow-x:auto;margin:10px 0;white-space:pre}
 .docs a:first-of-type{border-top:0} .docs a small{font:500 11px var(--mono);color:var(--label)} .docs a:hover{color:var(--pri)}
 .zona{border:1.5px dashed var(--l30);border-radius:12px;padding:26px;text-align:center;color:var(--body);cursor:pointer;margin:12px 0}
 .zona.on{border-color:var(--pri);background:var(--tpri)}

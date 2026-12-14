@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import splat_runner as R  # GROUPS, state(), sdir(), COLMAP, LFS
 import plano  # aba Plano: estado.md, documentos .md, processos e GPU
 import saber  # lições, papers, Ask
+import mcp_server  # /mcp para agentes
 
 HERE = Path(__file__).parent
 PORT = 8765
@@ -1392,9 +1393,33 @@ class H(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(b)
 
+    def mcp(self):
+        """Agentes não mandam X-Painel. A proteção aqui: Host local (rebinding de DNS), Origin ausente ou local (página de outro
+        site) e Content-Type JSON (um POST de outro site com JSON exige preflight, que este servidor não responde)."""
+        h, local = self.headers, (f"127.0.0.1:{PORT}", f"localhost:{PORT}")
+        org = h.get("Origin")
+        if h.get("Host") not in local or (org and org.split("://", 1)[-1] not in local):
+            return self.send_json(dict(jsonrpc="2.0", id=None, error=dict(code=-32600, message="forbidden origin or host")), 403)
+        if not (h.get("Content-Type") or "").startswith("application/json"):
+            return self.send_json(dict(error="Content-Type must be application/json"), 415)
+        n = int(h.get("Content-Length") or 0)
+        if n > 2**20:
+            return self.send_json(dict(error="too large"), 413)
+        code, obj = mcp_server.handle(h, self.rfile.read(n) if n else b"", sys.modules[__name__])
+        if obj is None:
+            self.send_response(code)
+            self.send_header("Content-Length", "0")
+            return self.end_headers()
+        return self.send_json(obj, code)
+
     def do_GET(self):
         u = urlparse(self.path)
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
+        if u.path == "/mcp":  # sem fluxo SSE: só POST
+            self.send_response(405)
+            self.send_header("Allow", "POST")
+            self.send_header("Content-Length", "0")
+            return self.end_headers()
         try:
             if u.path == "/api/state":
                 return self.send_json(dict(scenes=scenes_json(), build=build_json()))
@@ -1437,6 +1462,9 @@ class H(SimpleHTTPRequestHandler):
                                                            pausada=pausa_arq().exists(), vram=aviso_vram_fila(plano.agora().get("gpu"))))
             if u.path == "/api/licoes":
                 return self.send_json(dict(licoes=saber.licoes()))
+            if u.path == "/api/agentes":
+                return self.send_json(dict(url=f"http://127.0.0.1:{PORT}/mcp", versoes=mcp_server.VERSOES, log=mcp_server.log_recente(),
+                                           tools=[dict(name=f[0], title=f[1], tipo=f[5]) for f in mcp_server.FERRAMENTAS]))
             if u.path == "/api/papers":
                 return self.send_json(dict(papers=saber.papers(), status=saber.STATUS))
             if u.path == "/api/papers/novos":
@@ -1464,6 +1492,8 @@ class H(SimpleHTTPRequestHandler):
     def do_POST(self):
         u = urlparse(self.path)
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
+        if u.path == "/mcp":
+            return self.mcp()
         # outro site aberto no navegador não consegue mandar este cabeçalho nem acertar o Host (rebinding de DNS)
         if self.headers.get("Host") not in (f"127.0.0.1:{PORT}", f"localhost:{PORT}") or self.headers.get("X-Painel") != "1":
             return self.send_error(403)

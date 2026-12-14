@@ -8,6 +8,7 @@ import re
 import threading
 import time
 import unicodedata
+import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -92,14 +93,24 @@ def atom_papers(xml):
     return out
 
 
+_ultimo = [0.0]
+
+
 def _arxiv(params):
+    """A API do arXiv pede 3 s entre chamadas e responde 429/503 ou demora quando apertada: espera e tenta de novo, até 3 vezes."""
     url = "https://export.arxiv.org/api/query?" + urllib.parse.urlencode(params)
-    req = urllib.request.Request(url, headers={"User-Agent": "SplatCaster/1.0"})
-    try:
-        with urllib.request.urlopen(req, timeout=25) as r:
-            return atom_papers(r.read())
-    except (OSError, ET.ParseError) as e:
-        raise RuntimeError(f"arXiv não respondeu: {e}") from e
+    for k in range(3):
+        time.sleep(max(0, _ultimo[0] + 3 - time.time()) + 5 * k)
+        _ultimo[0] = time.time()
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "SplatCaster/1.0"})
+            with urllib.request.urlopen(req, timeout=40) as r:
+                return atom_papers(r.read())
+        except ET.ParseError as e:
+            raise RuntimeError(f"arXiv respondeu algo que não é Atom: {e}") from e
+        except OSError as e:  # 429/503 e tempo esgotado: tenta de novo; outro erro HTTP: desiste
+            if isinstance(e, urllib.error.HTTPError) and e.code not in (429, 503) or k == 2:
+                raise RuntimeError(f"arXiv não respondeu: {e}") from e
 
 
 def papers():

@@ -33,6 +33,7 @@
     proj: '<path d="M3 7h7l2 2h9v10H3z"/>', fila: '<path d="M4 6h16M4 12h16M4 18h10"/>',
     met: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M17.5 14v7M14 17.5h7"/>',
     saber: '<path d="M4 5h6a2 2 0 012 2v12a2 2 0 00-2-2H4zM20 5h-6a2 2 0 00-2 2v12a2 2 0 012-2h6z"/>',
+    ag: '<rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 3v4M9 12h.01M15 12h.01M9 16h6"/>',
     cfg: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',
     busca: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>', mais: '<path d="M12 5v14M5 12h14"/>',
     up: '<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>',
@@ -40,11 +41,11 @@
     rows: '<path d="M4 6h16M4 12h16M4 18h16"/>',
   };
   const ic = k => `<svg class="i" viewBox="0 0 24 24">${I[k]}</svg>`;
-  const ROTAS = [["projects", "proj"], ["queue", "fila"], ["methods", "met"], ["knowledge", "saber"]];
+  const ROTAS = [["projects", "proj"], ["queue", "fila"], ["methods", "met"], ["knowledge", "saber"], ["agents", "ag"]];
   const COR = ["#A8E05E", "#B7AED9", "#E8B25A", "#7FB7E8", "#E8837A", "#8a8680"];
 
   // ---- data
-  let S = null, TG = {tags: {}, of: {}}, C = null, A = null, PL = null, PR = null;
+  let S = null, TG = {tags: {}, of: {}}, C = null, A = null, PL = null, PR = null, LI = null, PA = null, NV = null, AK = null, AG = null;
   const key = s => s.group + "/" + s.name;
   const jobs = s => s.jobs || [];
   const busy = s => [s.prep, s.sfm, s.train].includes("rodando") || jobs(s).some(j => j.status === "rodando");
@@ -251,9 +252,54 @@
     const est = ests.map(e => { const its = e.secoes.flatMap(x => x.itens).filter(i => i.estado !== "descartado"), f = its.filter(i => i.estado === "feito").length;
       return `<div class="esq"><div class="nm"><b>${esc(e.titulo.replace(/^Estado\s*[—-]\s*/, ""))}</b><small>${esc(e.atualizado || "")}</small></div><div class="pb"><i style="width:${its.length ? Math.round(100 * f / its.length) : 0}%"></i></div><span class="num">${f}/${its.length}</span></div>`; }).join("");
     const docs = (PL?.docs || []).slice(0, 14).map(d => `<a href="plano.html#doc=${encodeURIComponent(d.p)}"><span>${esc(d.nome)}</span><small>${esc(d.grupo)}</small></a>`).join("");
-    return `<div class="hd"><div><span class="lbl">${t("k.summary", {n: L.length})}</span><h1>${t("nav.knowledge")}</h1></div><div class="r"><a class="b" href="plano.html">${t("k.plan")}</a></div></div>
+    return `<div class="hd"><div><span class="lbl">${t("k.summary", {n: L.length})}</span><h1>${t("nav.knowledge")}</h1></div><div class="r"><a class="b" href="#agents">${t("nav.agents")}</a><a class="b" href="plano.html">${t("k.plan")}</a></div></div>
       <div class="sbg">${win}<div class="card" style="grid-column:span 2"><span class="lbl">${t("k.studies")}</span>${PL ? est || `<div class="sub" style="margin-top:8px">${t("k.nostudies")}</div>` : `<div class="sub">${t("loading")}</div>`}</div></div>
+      ${perguntar()}<div class="fq">${licoesCard()}${papersCard()}</div>
       <div class="card docs"><div class="kv"><span class="lbl">${t("k.docs")}</span><a class="lbl" href="plano.html#docs">${t("k.alldocs")} ↗</a></div>${docs}</div>`;
+  }
+  const link = (href, txt) => /^(https?:|\/|[a-z]+\.html|#)/.test(href || "") ? `<a href="${esc(href)}"${/^https?:/.test(href) ? ' target="_blank" rel="noopener"' : ""}>${txt}</a>` : `<span>${txt}</span>`;
+  function perguntar() {  // Ask: local search with links; a written answer only when a local model is configured
+    const h = AK?.hits || [];
+    return `<div class="card ask"><form data-ask class="askf"><input class="inp" name="q" value="${esc(AK?.q || "")}" placeholder="${esc(t("k.askph"))}" autocomplete="off"><button class="b p sm">${t("k.ask")}</button></form>
+      ${AK === 0 ? `<div class="sub">${t("loading")}</div>` : AK ? `${AK.resposta ? `<div class="resp">${esc(AK.resposta)}</div>` : ""}${AK.erro_modelo ? `<div class="warn">${t("k.llmerr", {e: AK.erro_modelo})}</div>` : ""}
+        ${h.length ? h.map((x, i) => `<div class="hit"><span class="ix">${i + 1}</span><div class="nm"><span class="pill">${t("k.src." + x.tipo.replace(" ", "_"))}</span> ${link(x.href, `<b>${esc(x.titulo)}</b>`)}<small>${esc(x.trecho)}</small></div></div>`).join("") : `<div class="sub">${t("k.nohits")}</div>`}
+        <div class="lbl" style="margin-top:10px">${AK.modelo ? t("k.withllm", {m: AK.modelo}) : t("k.nollm")}</div>` : `<div class="lbl">${t("k.askhint")}</div>`}</div>`;
+  }
+  function licoesCard() {
+    const L = LI?.licoes || [], ed = LI?.edita, x = ed && L.find(l => l.id === ed) || {};
+    const ops = cenas().filter(s => !s.externo).map(s => `<option value="${esc(key(s))}"${x.g && x.n && key(s) === x.g + "/" + x.n ? " selected" : ""}>${esc(s.titulo || s.name)}</option>`).join("");
+    const form = LI?.form ? `<form data-licao class="lf"><input type="hidden" name="lid" value="${esc(x.id || "")}"><textarea class="inp" name="texto" rows="3" required placeholder="${esc(t("k.lessonph"))}">${esc(x.texto || "")}</textarea>
+      <select name="proj" class="inp"><option value="">${t("k.noproject")}</option>${ops}</select><input class="inp" name="prova" value="${esc(x.prova || "")}" placeholder="${esc(t("k.evidenceph"))}">
+      <div style="display:flex;gap:8px"><button class="b p sm">${t("k.save")}</button><button type="button" class="b sm g" data-lform="0">${t("cancel")}</button></div></form>` : "";
+    return `<div class="card"><div class="kv"><span class="lbl">${t("k.lessons")}</span>${LI?.form ? "" : `<button class="b sm" data-lform="1">+ ${t("k.addlesson")}</button>`}</div>${form}
+      ${LI ? L.map(l => `<div class="lic1"><div class="nm"><b>${esc(l.texto)}</b><small>${[l.n && link(`projeto.html?g=${encodeURIComponent(l.g)}&n=${encodeURIComponent(l.n)}`, esc(l.n)), l.prova && link(l.prova, t("k.evidence") + " ↗"), esc(l.autor && l.autor !== "app" ? l.autor : ""), rel(l.criado)].filter(Boolean).join(" · ")}</small></div>
+        <button class="xx" data-ledit="${esc(l.id)}" title="${esc(t("k.edit"))}">✎</button><button class="xx" data-ldel="${esc(l.id)}" title="${esc(t("k.delete"))}">✕</button></div>`).join("") || `<div class="sub">${t("k.nolessons")}</div>` : `<div class="sub">${t("loading")}</div>`}</div>`;
+  }
+  function papersCard() {
+    const L = PA?.papers || [], st = PA?.status || [];
+    const um = p => `<div class="pap"><div class="nm">${link(p.url, `<b>${esc(p.titulo)}</b>`)}<small>${[p.id.startsWith("u") ? "" : "arXiv " + esc(p.id), esc(p.data || ""), esc((p.autores || []).slice(0, 2).join(", "))].filter(Boolean).join(" · ")}</small>
+      ${p.nota ? `<small class="nt">${esc(p.nota)}</small>` : ""}</div><select class="inp st" data-pst="${esc(p.id)}">${st.map(s => `<option value="${s}"${s === p.status ? " selected" : ""}>${t("k.st." + s)}</option>`).join("")}</select>
+      <button class="xx" data-pnota="${esc(p.id)}" title="${esc(t("k.note"))}">✎</button><button class="xx" data-pdel="${esc(p.id)}" title="${esc(t("k.delete"))}">✕</button></div>`;
+    const nv = NV === 0 ? `<div class="sub">${t("loading")}</div>` : NV?.erro ? `<div class="warn">${esc(NV.erro)}</div>` : NV ? `<div class="novos"><span class="lbl">${t("k.newfound", {n: NV.papers.length})}</span>${NV.papers.map(p => `<div class="pap"><div class="nm">${link(p.url, `<b>${esc(p.titulo)}</b>`)}<small>${esc(p.data)} · arXiv ${esc(p.id)}</small></div><button class="b sm" data-padd="${esc(p.id)}">+ ${t("k.watch")}</button></div>`).join("")}</div>` : "";
+    return `<div class="card"><div class="kv"><span class="lbl">${t("k.papers")}</span><button class="b sm" data-novos>${t("k.findnew")}</button></div>
+      <form data-paper class="askf"><input class="inp" name="ref" placeholder="${esc(t("k.paperph"))}" autocomplete="off"><button class="b sm">${t("k.add")}</button></form>
+      ${nv}${PA ? L.map(um).join("") || `<div class="sub">${t("k.nopapers")}</div>` : `<div class="sub">${t("loading")}</div>`}</div>`;
+  }
+
+  // ---- Agents (MCP)
+  function agentes() {
+    if (!AG) return `<div class="hd"><div><h1>${t("nav.agents")}</h1></div></div><div class="vazio">${t("loading")}</div>`;
+    const url = AG.url.replace(/:\d+\//, `:${location.port || 80}/`), cfg = JSON.stringify({mcpServers: {splatcaster: {type: "http", url}}}, null, 2);
+    const TIPO = {read: ["ok", "a.read"], run: ["ex", "a.run"], stop: ["no", "a.stop"]};
+    return `<div class="hd"><div><span class="lbl">${t("a.summary", {url: url.replace(/^https?:\/\//, "")})}</span><h1>${t("nav.agents")}</h1></div></div>
+      <div class="fq"><div class="card"><span class="lbl">${t("a.connect")}</span><div class="sub" style="margin:8px 0">${t("a.connecttxt")}</div>
+        <pre class="cfg" id="mcpcfg">${esc(cfg)}</pre><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="b sm p" data-copia="mcpcfg">${t("a.copy")}</button></div>
+        <pre class="cfg" id="mcpcli">claude mcp add --transport http splatcaster ${esc(url)}</pre><button class="b sm" data-copia="mcpcli">${t("a.copy")}</button>
+        <div class="lbl" style="margin-top:12px">${t("a.versions", {v: AG.versoes.join(", ")})}</div></div>
+      <div class="card"><span class="lbl">${t("a.tools", {n: AG.tools.length})}</span>${AG.tools.map(f => `<div class="rg"><span><b>${esc(f.title)}</b> <small class="lbl">${esc(f.name)}</small></span><span class="pill ${TIPO[f.tipo][0]}">${t(TIPO[f.tipo][1])}</span></div>`).join("")}
+        <div class="sub" style="margin-top:10px">${t("a.rules")}</div></div></div>
+      <div class="card"><span class="lbl">${t("a.log")}</span>${AG.log.length ? AG.log.map(l => `<div class="hq"><span class="dot ${l.ok ? "" : "s"}"></span><b>${esc(l.tool)}</b><span class="sub">${esc(l.cliente)}</span>
+        <span class="rs ${l.ok ? "ok" : "fail"}" title="${esc(l.erro || "")}">${l.ok ? "ok" : esc((l.erro || "").slice(0, 60))}</span><span class="lbl">${esc(JSON.stringify(l.args)).slice(0, 80)}</span><span class="lbl">${hm(l.t)}</span></div>`).join("") : `<div class="sub" style="margin-top:10px">${t("a.nolog")}</div>`}</div>`;
   }
 
   // ---- Settings
@@ -273,14 +319,20 @@
   }
 
   // ---- render
-  const TELA = {projects: projetos, queue: fila, methods: metodos, knowledge: saber, settings: ajustes};
+  const TELA = {projects: projetos, queue: fila, methods: metodos, knowledge: saber, agents: agentes, settings: ajustes};
   let sig = "";
+  const campo = e => Object.keys(e.form.dataset)[0] + "." + e.name;
   function render(force) {
     const r = rota(), html = TELA[r](), ag = agora(), s = r + html + ag;
     if (!force && s === sig) return;
     sig = s;
+    // a background redraw (poll, data load) keeps what the user typed and where the caret was; a user action (force) does not
+    const ae = document.activeElement, foco = !force && ae?.form && $("main").contains(ae) && campo(ae), car = foco && [ae.selectionStart, ae.selectionEnd];
+    const vals = force ? new Map() : new Map([...$("main").querySelectorAll("form [name]")].map(e => [campo(e), e.value]));
     const y = $("main").scrollTop;
     $("main").innerHTML = html; $("agora").innerHTML = ag; $("main").scrollTop = y;
+    for (const e of $("main").querySelectorAll("form [name]")) if (vals.has(campo(e))) e.value = vals.get(campo(e));
+    if (foco) { const e = [...$("main").querySelectorAll("form [name]")].find(e => campo(e) === foco); e?.focus(); try { e?.setSelectionRange(...car); } catch (x) {} }
     selbar();
   }
   function tudo() { moldura(); status(); render(true); }
@@ -299,8 +351,10 @@
   }
   async function abreRota() {
     tudo();
-    if (rota() === "knowledge" && !PL) { try { PL = await P.get("/api/plano"); } catch (e) { PL = {estados: [], docs: []}; } render(true); }
-    if (rota() === "methods" && !PR) { try { PR = await P.get("/api/presets"); } catch (e) { PR = {presets: []}; } render(true); }
+    if (rota() === "knowledge" && !PL) { try { PL = await P.get("/api/plano"); } catch (e) { PL = {estados: [], docs: []}; } render(); }
+    if (rota() === "knowledge") carregaSaber();
+    if (rota() === "agents") { try { AG = await P.get("/api/agentes"); } catch (e) {} render(); }
+    if (rota() === "methods" && !PR) { try { PR = await P.get("/api/presets"); } catch (e) { PR = {presets: []}; } render(); }
     if (rota() === "queue") pollFila();
   }
   addEventListener("hashchange", () => { $("main").scrollTop = 0; abreRota(); });
@@ -370,6 +424,18 @@
     if (el.closest("[data-novo]")) return abreNovo();
     const row = el.closest("[data-href]"); if (row && !el.closest("a,button")) return location.href = row.dataset.href;
     const lg = el.closest("[data-lang]"); if (lg) { localStorage.setItem("sc_lang", lg.dataset.lang); return location.reload(); }
+    const lf = el.closest("[data-lform]"); if (lf) { LI = {...LI, form: lf.dataset.lform === "1", edita: null}; return render(true); }
+    const le = el.closest("[data-ledit]"); if (le) { LI = {...LI, form: true, edita: le.dataset.ledit}; return render(true); }
+    const ld = el.closest("[data-ldel]"); if (ld) { if (!confirm(t("k.confirmdel"))) return; try { await P.api("/api/licoes/apagar?id=" + encodeURIComponent(ld.dataset.ldel)); } catch (x) { alert(x.message); } return carregaSaber(); }
+    const pd = el.closest("[data-pdel]"); if (pd) { if (!confirm(t("k.confirmdel"))) return; try { await P.api("/api/papers/apagar?id=" + encodeURIComponent(pd.dataset.pdel)); } catch (x) { alert(x.message); } return carregaSaber(); }
+    const pn = el.closest("[data-pnota]");
+    if (pn) { const p = PA.papers.find(x => x.id === pn.dataset.pnota), nota = prompt(t("k.note"), p?.nota || ""); if (nota == null) return;
+      try { await P.api("/api/papers", JSON.stringify({id: pn.dataset.pnota, nota})); } catch (x) { alert(x.message); } return carregaSaber(); }
+    if (el.closest("[data-novos]")) { NV = 0; render(true); try { NV = await P.get("/api/papers/novos"); } catch (x) { NV = {erro: x.message, papers: []}; } return render(true); }
+    const pa = el.closest("[data-padd]");
+    if (pa) { pa.disabled = true; try { await P.api("/api/papers", JSON.stringify({ref: pa.dataset.padd})); NV.papers = NV.papers.filter(p => p.id !== pa.dataset.padd); } catch (x) { alert(x.message); } return carregaSaber(); }
+    const cp = el.closest("[data-copia]");
+    if (cp) { await navigator.clipboard.writeText($(cp.dataset.copia).textContent).catch(() => {}); cp.textContent = t("a.copied"); return; }
     const pz = el.closest("[data-pausa]");
     if (pz) { try { await P.api(`/api/fila/pausa?on=${pz.dataset.pausa}`); } catch (x) { alert(x.message); } pollAgora(); return pollFila(); }
     const mvb = el.closest("[data-mover]");
@@ -393,14 +459,41 @@
       sel.clear(); return pollState();
     }
   });
+  async function carregaSaber() {
+    const [l, p] = await Promise.all([P.get("/api/licoes").catch(() => ({licoes: []})), P.get("/api/papers").catch(() => ({papers: [], status: []}))]);
+    LI = {...LI, ...l}; PA = p; render();  // not forced: an open form keeps what was typed
+  }
+  async function pergunta(q) {
+    if (!q.trim()) return;
+    if (rota() !== "knowledge") location.hash = "knowledge";
+    AK = 0; render(true);
+    try { AK = await P.get("/api/ask?q=" + encodeURIComponent(q)); } catch (x) { AK = {q, hits: [], erro_modelo: x.message}; }
+    render(true);
+  }
+  document.addEventListener("submit", async e => {
+    const f = e.target; e.preventDefault();
+    if (f.matches("[data-ask]")) return pergunta(f.q.value);
+    if (f.matches("[data-licao]")) {
+      const [g, ...n] = (f.proj.value || "").split("/");
+      try { await P.api("/api/licoes", JSON.stringify({id: f.lid.value || undefined, texto: f.texto.value, prova: f.prova.value, g: g || null, n: n.join("/") || null})); LI = {...LI, form: false, edita: null}; render(true); }
+      catch (x) { return alert(x.message); }
+      return carregaSaber();
+    }
+    if (f.matches("[data-paper]")) { f.querySelector("button").disabled = true; f.querySelector("button").textContent = t("loading"); try { await P.api("/api/papers", JSON.stringify({ref: f.ref.value})); } catch (x) { return alert(x.message); } return carregaSaber(); }
+  });
   async function ordena(ids) { try { await P.api("/api/fila/ordem", JSON.stringify({ids})); } catch (x) { alert(x.message); } return pollFila(); }
   let arr = null;  // queue row being dragged
   document.addEventListener("dragstart", e => { const r = e.target.closest?.(".jq[data-jid]"); if (r) { arr = r; r.classList.add("arr"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", r.dataset.jid); } });
   document.addEventListener("dragover", e => { const r = arr && e.target.closest?.(".jq[data-jid]"); if (!r || r === arr) return;
     e.preventDefault(); const b = r.getBoundingClientRect(); r.parentNode.insertBefore(arr, e.clientY > b.top + b.height / 2 ? r.nextSibling : r); });
   document.addEventListener("dragend", () => { if (!arr) return; arr.classList.remove("arr"); arr = null; ordena([...document.querySelectorAll(".jq[data-jid]")].map(r => r.dataset.jid)); });
+  document.addEventListener("change", async e => {
+    const s = e.target.closest("[data-pst]"); if (!s) return;
+    try { await P.api("/api/papers", JSON.stringify({id: s.dataset.pst, status: s.value})); } catch (x) { alert(x.message); } carregaSaber();
+  });
   document.addEventListener("change", e => { if (e.target.id === "ord") { V.ord = e.target.value; guarda(); render(true); } });
-  $("q").addEventListener("input", e => { V.q = e.target.value.trim().toLowerCase(); if (rota() !== "projects") location.hash = "projects"; else render(true); });
+  $("q").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.value.trim().startsWith("?")) { pergunta(e.target.value.trim().slice(1)); e.target.value = ""; V.q = ""; } });
+  $("q").addEventListener("input", e => { if (e.target.value.startsWith("?")) return; V.q = e.target.value.trim().toLowerCase(); if (rota() !== "projects") location.hash = "projects"; else render(true); });
   addEventListener("keydown", e => {
     if (e.key === "Escape") { fecha(); if (sel.size) { sel.clear(); render(true); } }
     if (e.key === "k" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $("q").focus(); }
