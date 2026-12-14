@@ -257,7 +257,7 @@
       ${perguntar()}<div class="fq">${licoesCard()}${papersCard()}</div>
       <div class="card docs"><div class="kv"><span class="lbl">${t("k.docs")}</span><a class="lbl" href="plano.html#docs">${t("k.alldocs")} ↗</a></div>${docs}</div>`;
   }
-  const link = (href, txt) => /^(https?:|\/|[a-z]+\.html|#)/.test(href || "") ? `<a href="${esc(href)}"${/^https?:/.test(href) ? ' target="_blank" rel="noopener"' : ""}>${txt}</a>` : `<span>${txt}</span>`;
+  const link = (href, txt) => /^(https?:|\/(?!\/)|[a-z]+\.html|#)/.test(href || "") ? `<a href="${esc(href)}"${/^https?:/.test(href) ? ' target="_blank" rel="noopener"' : ""}>${txt}</a>` : `<span>${txt}</span>`;
   function perguntar() {  // Ask: local search with links; a written answer only when a local model is configured
     const h = AK?.hits || [];
     return `<div class="card ask"><form data-ask class="askf"><input class="inp" name="q" value="${esc(AK?.q || "")}" placeholder="${esc(t("k.askph"))}" autocomplete="off"><button class="b p sm">${t("k.ask")}</button></form>
@@ -299,7 +299,7 @@
       <div class="card"><span class="lbl">${t("a.tools", {n: AG.tools.length})}</span>${AG.tools.map(f => `<div class="rg"><span><b>${esc(f.title)}</b> <small class="lbl">${esc(f.name)}</small></span><span class="pill ${TIPO[f.tipo][0]}">${t(TIPO[f.tipo][1])}</span></div>`).join("")}
         <div class="sub" style="margin-top:10px">${t("a.rules")}</div></div></div>
       <div class="card"><span class="lbl">${t("a.log")}</span>${AG.log.length ? AG.log.map(l => `<div class="hq"><span class="dot ${l.ok ? "" : "s"}"></span><b>${esc(l.tool)}</b><span class="sub">${esc(l.cliente)}</span>
-        <span class="rs ${l.ok ? "ok" : "fail"}" title="${esc(l.erro || "")}">${l.ok ? "ok" : esc((l.erro || "").slice(0, 60))}</span><span class="lbl">${esc(JSON.stringify(l.args)).slice(0, 80)}</span><span class="lbl">${hm(l.t)}</span></div>`).join("") : `<div class="sub" style="margin-top:10px">${t("a.nolog")}</div>`}</div>`;
+        <span class="rs ${l.ok ? "ok" : "fail"}" title="${esc(l.erro || "")}">${l.ok ? "ok" : esc((l.erro || "").slice(0, 60))}</span><span class="lbl">${esc(JSON.stringify(l.args).slice(0, 80))}</span><span class="lbl">${hm(l.t)}</span></div>`).join("") : `<div class="sub" style="margin-top:10px">${t("a.nolog")}</div>`}</div>`;
   }
 
   // ---- Settings
@@ -479,7 +479,7 @@
       catch (x) { return alert(x.message); }
       return carregaSaber();
     }
-    if (f.matches("[data-paper]")) { f.querySelector("button").disabled = true; f.querySelector("button").textContent = t("loading"); try { await P.api("/api/papers", JSON.stringify({ref: f.ref.value})); } catch (x) { return alert(x.message); } return carregaSaber(); }
+    if (f.matches("[data-paper]")) { f.querySelector("button").disabled = true; f.querySelector("button").textContent = t("loading"); try { await P.api("/api/papers", JSON.stringify({ref: f.ref.value})); } catch (x) { f.querySelector("button").disabled = false; f.querySelector("button").textContent = t("k.add"); return alert(x.message); } return carregaSaber(); }
   });
   async function ordena(ids) { try { await P.api("/api/fila/ordem", JSON.stringify({ids})); } catch (x) { alert(x.message); } return pollFila(); }
   let arr = null;  // queue row being dragged

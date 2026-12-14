@@ -72,7 +72,8 @@ FERRAMENTAS = [  # (nome, título, descrição, schema, função, tipo) tipo: re
      lambda D, a: [dict(name=p["nome"], description=p.get("descricao")) for p in R.presets()], "read"),
     ("list_tags", "List tags", "Tags and which projects carry them.", S(), lambda D, a: D.tags_ler(), "read"),
     ("enqueue", "Add a job to the queue",
-     "Queue COLMAP (poses, CPU), LichtFeld (training, GPU) or a preset test. The queue starts it when its turn and the GPU come.",
+     "Queue COLMAP (poses, CPU), LichtFeld (training, GPU) or a preset test. The queue starts it when its turn and the GPU come. "
+     "When it runs, COLMAP replaces the scene's poses and LichtFeld replaces its splat; a preset test writes to its own folder.",
      S(**GN, stage=STR("colmap, lichtfeld or teste", enum=["colmap", "lichtfeld", "teste"]), preset=STR("Preset name, for stage teste", opcional=True)),
      lambda D, a: D.enfileirar(a["group"], a["name"], a["stage"], a.get("preset")), "run"),
     ("reorder_queue", "Reorder the queue", "Put these waiting job ids first, in this order. The others keep their order.",
