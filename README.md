@@ -131,6 +131,14 @@ Claude Code: `claude mcp add --transport http splatcaster http://127.0.0.1:8765/
 
 Tools: `list_projects`, `get_queue`, `gpu_status`, `read_log`, `list_presets`, `list_tags`, `enqueue`, `reorder_queue`, `pause_queue`, `cancel_job` (marked destructive), `list_lessons`, `add_lesson`, `list_papers`, `add_paper`, `set_paper_status`, `find_new_papers`, `ask`. Jobs go through the queue, so its rules hold. A COLMAP or LichtFeld job replaces that scene's poses or splat when it runs, as in the app. No tool deletes files or installs anything. The endpoint accepts only local `Host`, no foreign `Origin` and `Content-Type: application/json`. Every tool call is logged in `<root>/agentes.jsonl` and shown on the Agents screen.
 
+## Status
+
+Work in progress. There are still bugs to fix. Not yet verified end to end:
+
+- An Any4D or 4DGS job started from the panel and followed to its end (both were run from the command line).
+- The chat with a real model from OpenAI, Google or Anthropic (tested only with a fake server and fake keys).
+- A second machine: the app has run on one PC only.
+
 ## Not built yet
 
 - Rule toggles in the queue view.
