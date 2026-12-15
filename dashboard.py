@@ -1629,6 +1629,7 @@ class H(SimpleHTTPRequestHandler):
 if __name__ == "__main__":
     # no Windows SO_REUSEADDR deixa um segundo servidor ocupar a mesma porta; sem ele o segundo falha e sai
     ThreadingHTTPServer.allow_reuse_address = False
+    ThreadingHTTPServer.request_queue_size = 128  # o padrão (5) recusa conexões quando a página abre muitos arquivos juntos
     srv = ThreadingHTTPServer(("127.0.0.1", PORT), H)
     (R.ROOT / "dashboard.pid").write_text(str(__import__("os").getpid()))  # a bandeja encerra o servidor por este PID
     print(f"dashboard em http://127.0.0.1:{PORT}", flush=True)

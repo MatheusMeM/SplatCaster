@@ -123,7 +123,7 @@
  },
  {
   "nome": "4dgs",
-  "descricao": "4DGS (gsplat + deformation) on the scene's COLMAP, 7000 iterations; the panel shows the canonical splat",
+  "descricao": "4DGS (gsplat + deformation) on the scene's COLMAP, 7000 iterations; the panel shows the splat frozen at the first frame",
   "script": "4dgs"
  }
 ]

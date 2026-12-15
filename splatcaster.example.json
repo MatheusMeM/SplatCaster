@@ -59,6 +59,11 @@
      "{saida}\\4dgs",
      "--iter",
      "7000"
+    ],
+    [
+     "C:\\SplatCaster\\envs\\gsplat\\Scripts\\python.exe",
+     "C:\\SplatCaster\\scripts\\freeze_4dgs.py",
+     "{saida}\\4dgs"
     ]
    ],
    "gpu": [
@@ -66,7 +71,7 @@
    ],
    "precisa_colmap": true,
    "resultado": {
-    "ply": "4dgs\\canonico.ply"
+    "ply": "4dgs\\instante.ply"
    }
   }
  }
