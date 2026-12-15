@@ -118,6 +118,8 @@ export function monta(iframe) {
       const ops = m.opcoes?.[id], s = document.querySelector(`#a4d select[data-id="${id}"]`);
       if (s && Array.isArray(ops)) s.replaceChildren(...ops.map(([v, t]) => new Option(String(t), String(v))));
     }
+    $("aVistas").querySelectorAll("[data-estudo]").forEach(o => o.remove());  // vistas prontas do estudo, acima das padrão
+    if (Array.isArray(m.vistas)) $("aVistas").options[0].after(...m.vistas.map((n, i) => { const o = new Option(String(n), "estudo:" + i); o.dataset.estudo = 1; return o; }));
     document.body.classList.add("ponte");
   }
 
@@ -138,7 +140,7 @@ export function monta(iframe) {
     $("aPng").onclick = () => cmd({ op: "click", id: "png" });
     $("aRefCam").onclick = () => cmd({ op: "click", id: "ref" });
     document.querySelectorAll(".hud [data-cam]").forEach(b => b.onclick = () => cmd({ op: "cam", nome: b.dataset.cam }));
-    $("aVistas").onchange = e => { if (e.target.value) cmd({ op: "cam", nome: "view", arg: e.target.value }); e.target.value = ""; };
+    $("aVistas").onchange = e => { const v = e.target.value; if (v.startsWith("estudo:")) cmd({ op: "vista", i: +v.slice(7) }); else if (v) cmd({ op: "cam", nome: "view", arg: v }); e.target.value = ""; };
     $("aPlay").onclick = () => cmd({ op: "play" });
     $("aAnt").onclick = () => cmd({ op: "passo", d: -1 });
     $("aProx").onclick = () => cmd({ op: "passo", d: 1 });

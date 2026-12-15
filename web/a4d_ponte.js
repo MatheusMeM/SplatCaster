@@ -71,6 +71,7 @@
       if (modo === 1 && c.v !== 1) { volta = { t: tempo(), toc: tocando(), n: 2 }; vai(1); $("play").click(); }
       modo = c.v; if ($("vaivolta")) $("vaivolta").checked = modo === 1;
     }
+    else if (c.op === "vista" && A.vistaPronta && A.INFO.vistas?.[c.i]) A.vistaPronta(c.i);  // vistas prontas do próprio estudo
     else if (c.op === "cam" && ["fit", "prev_view", "view", "toggle_projection"].includes(c.nome)) { A.ctl.act(c.nome, c.arg, tam()); A.desenha(); }
   });
   // com o foco no 3D, as teclas do player vão para o painel (as setas continuam girando a câmera)
@@ -90,7 +91,7 @@
     st.textContent = "#barra,#titulo,#painel,.cam3d-bar{display:none!important}";
     document.head.append(st);
     const op = id => $(id) ? [...$(id).options].map(o => [o.value, o.text]) : null;
-    manda({ a4d: "pronto", titulo: A.INFO.titulo, opcoes: { esquema: op("esquema"), res: op("res") } });
+    manda({ a4d: "pronto", titulo: A.INFO.titulo, opcoes: { esquema: op("esquema"), res: op("res") }, vistas: (A.vistaPronta && A.INFO.vistas || []).map(v => v.nome) });
     requestAnimationFrame(laco);
   })();
 })();
