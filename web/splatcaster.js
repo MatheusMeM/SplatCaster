@@ -52,7 +52,7 @@
   const busy = s => [s.prep, s.sfm, s.train].includes("rodando") || jobs(s).some(j => j.status === "rodando");
   const livre = s => !busy(s) && !jobs(s).length && !s.deleted && !s.externo;
   const cenas = () => (S?.scenes || []).filter(s => !s.deleted);
-  const acha = k => (S?.scenes || []).find(s => key(s) === k);
+  const acha = k => (S?.scenes || []).find(s => key(s) === k) || (S?.scenes || []).find(s => s.cena && s.cena.g + "/" + s.cena.n === k);  // a study's jobs run on its linked scene
   function estado(s) {
     if (busy(s)) return "running";
     if (jobs(s).length) return "queued";
@@ -537,8 +537,8 @@
     a4d: {cls: "no", src: (s, v) => vurl(s, v) + "&embed=1",  // the panel player: layers, appearance, camera, record video
       ctl: (s, v) => `<a class="b sm" href="${esc(vurl(s, v))}">${t("pj.full")}</a><a class="b sm g" href="${esc(v.html)}" target="_blank">${t("pj.newtab")}</a>`},
   };
-  const PJ = {k: null, aba: null, mod: "", sig: {}, csv: {}};
-  const pode = s => !s.externo && !s.deleted;  // study projects train outside the panel queue
+  const PJ = {k: null, aba: null, mod: "", msg: null, ocupado: false, sig: {}, csv: {}};
+  const pode = s => !s.deleted && (!s.externo || s.treina);  // a study trains here when it has photos or video on disk
   function projeto1() {  // the skeleton: changes only with the project or the open training, so polls never reload the viewer
     if (!S) return `<div class="vazio">${t("loading")}</div>`;
     const s = pjCena();
@@ -551,12 +551,23 @@
     return `<div class="pj"><div class="hd" id="pjHd"></div><div class="etapas" id="pjEt"></div><div class="hero">${vis}<div class="card trs" id="pjTr"></div></div><div id="pjAb"></div></div>`;
   }
   function escolha(s) {  // the model chooser: the default recipe or a method (preset) from Methods
-    const ok = (s.frames ?? 0) >= 3, livre2 = !busy(s) && !jobs(s).length;
-    const ops = [{k: "", nome: t("pj.recipe"), d: s.sfm === "ok" ? "LichtFeld" : "COLMAP + LichtFeld"},
-      ...(PR?.presets || []).map(p => ({k: p.nome, nome: p.nome, d: PR.sem_script?.[p.nome] ? t("pj.noscript") : PR.faltando?.[p.nome]?.length ? t("pj.missing") : p.descricao || "", off: !!(PR.faltando?.[p.nome]?.length || PR.sem_script?.[p.nome])}))];
-    if (!ops.some(o => o.k === PJ.mod && !o.off)) PJ.mod = "";
-    return `<div class="escolha">${ops.map(o => `<button class="pjo ${o.k === PJ.mod ? "on" : ""}" data-mod="${esc(o.k)}" ${o.off ? "disabled" : ""}><b>${esc(o.nome)}</b><small title="${esc(o.d)}">${esc(o.d)}</small></button>`).join("")}</div>
-      <button class="b p" data-rodar ${ok && livre2 ? "" : "disabled"}>${ic("mais")}${t("pj.run")}</button>${!ok ? `<p class="sub">${t("pj.need3")}</p>` : !livre2 ? `<p class="sub">${t("pj.busy")}</p>` : ""}`;
+    const copia = s.externo && !s.cena, ok = copia || (s.frames ?? 0) >= 3, J = jobs(s);
+    const vem = s.poses !== false || J.some(j => j.etapa === "colmap");
+    // why an option cannot run now; every reason is on the card, before the click
+    const nao = p => PR.sem_script?.[p.nome] ? t("pj.noscript") : PR.faltando?.[p.nome]?.length ? t("pj.missing") : J.some(j => j.preset === p.nome) ? t("pj.inqueue")
+      : PR.poses?.includes(p.nome) && !vem ? t("pj.needposes") : PR.db?.includes(p.nome) && !s.db ? t("pj.needdb") : "";
+    const ops = [{k: "", nome: t("pj.recipe"), d: s.sfm === "ok" ? "LichtFeld" : "COLMAP + LichtFeld", nao: busy(s) || J.length ? t("pj.busy") : ""},
+      ...(PR?.presets || []).map(p => ({k: p.nome, nome: p.nome, d: p.descricao || (MT.cat?.cadeias?.[p.nome] ? cadeiaTxt(MT.cat.cadeias[p.nome]) : ""), nao: nao(p), feito: s.rodadas?.[p.nome]}))];
+    if (!PJ.msg && !ops.some(o => o.k === PJ.mod && !o.nao)) PJ.mod = ops.find(o => !o.nao)?.k ?? "";
+    const o = ops.find(o => o.k === PJ.mod) || ops[0], m = PJ.msg, pare = !ok || !!o.nao || PJ.ocupado;
+    return `<div class="escw"><div class="escolha" role="radiogroup" aria-label="${esc(t("pj.choose"))}">${ops.map(o => `<button class="pjo ${o.k === PJ.mod ? "on" : ""}" role="radio" aria-checked="${o.k === PJ.mod}" data-mod="${esc(o.k)}" ${o.nao ? "disabled" : ""}><b>${esc(o.nome)}</b>${o.feito != null ? `<span class="pill ${o.feito ? "ex" : ""}" title="${esc(o.feito)}">${t(o.feito ? "pj.failed" : "pj.done")}</span>` : ""}<small title="${esc(o.nao || o.d)}">${esc(o.nao || o.d)}</small></button>`).join("")}</div>
+      ${m ? `<p class="${m.ok ? "sub" : "warn"}" role="status">${esc(m.txt)}${m.ok ? ` <a href="#queue" data-fecha>${t("pl.seequeue")}</a>` : ""}</p>` : ""}
+      <button class="b p" data-rodar ${pare ? "disabled" : ""}>${ic("mais")}${t(PJ.ocupado ? (copia ? "pj.preparing" : "loading") : "pj.run")}</button>
+      ${!ok ? `<p class="sub">${t("pj.need3")} <a href="fotos.html?${qgn(s)}">${t("pj.open_photos")}</a></p>` : o.feito != null ? `<p class="sub">${t("pj.again")}</p>` : copia ? `<p class="sub">${t("pj.copies")}</p>` : ""}</div>`;
+  }
+  function pintaEscolha() {  // redraws the chooser where it is open (dialog or empty project) and keeps its scroll
+    const s = pjCena(); if (!s) return;
+    for (const e of document.querySelectorAll(".escw")) { const y = e.firstElementChild.scrollTop, d = document.createElement("div"); d.innerHTML = escolha(s); const n = d.firstElementChild; e.replaceWith(n); n.firstElementChild.scrollTop = y; }
   }
   function item(s, i) {  // one file of a study group
     const nome = i.nome.split("/").pop(), vv = i.tipo === "html" && (s.versoes || []).find(v => v.html === i.url);
@@ -575,23 +586,26 @@
     set("pjHd", `<div><a class="lbl" href="#projects">${t("nav.projects")} / ${esc(tit)}</a><h1>${esc(tit)}</h1></div>
       <div class="r"><span class="es ${EST_CL[estado(s)] || ""}">${estTxt(s)}</span>${pjArq(s) ? `<button class="b" data-exp="${esc(pjArq(s))}">${ic("pasta")}${t("pj.folder")}</button>` : ""}${p ? `<button class="b p" data-treino>${ic("mais")}${t("pj.new")}</button>` : ""}</div>`);
     const poses = s.sfm === "ok" ? [`${fmt(reg ?? 0)}/${fmt(fr ?? 0)}`, "COLMAP"] : s.sfm === "fail" ? [t("pj.failed"), t("pj.reg", {reg: fmt(reg ?? 0), n: fmt(fr ?? 0)})]
-      : s.sfm === "rodando" ? [t("pj.running"), "COLMAP"] : ["—", t(s.externo ? "pj.outside" : "pj.notrun")];
+      : s.sfm === "rodando" ? [t("pj.running"), "COLMAP"] : ["—", t(p ? "pj.notrun" : "pj.outside")];
     const treino = rodando || trab ? [t(rodando ? "pj.running" : "pj.queued"), trab ? t("step." + trab.etapa) + (trab.preset ? " · " + trab.preset : "") : ""]
       : n ? [t("pj.trainings", {n}), mv ? t("pj.best", {id: mv.id, db: fmt(melhor, 2)}) : [...new Set(vs.map(x => t("type." + tipo(x))))].join(" · ")]
       : ["—", t(p ? "pj.choose" : "pj.outside")];
     const pad = vs.find(x => x.id === s.padrao);
     const et = [
-      ["pj.s1", fr != null ? fmt(fr) : "—", fr != null ? (s.fora ? t("pj.out", {n: s.fora}) : t(s.kind === "video" ? "pj.frames" : "pj.photos_d")) : t("pj.nophotos"), !s.externo && `fotos.html?${qgn(s)}`, fr == null],
+      ["pj.s1", fr != null ? fmt(fr) : "—", fr != null ? (s.fora ? t("pj.out", {n: s.fora}) : t(s.kind === "video" ? "pj.frames" : "pj.photos_d")) : t(s.externo && p ? "pj.instudy" : "pj.nophotos"), s.cena ? `fotos.html?${qgn({group: s.cena.g, name: s.cena.n})}` : !s.externo && `fotos.html?${qgn(s)}`, fr == null],
       ["pj.s2", ...poses, null, s.sfm !== "ok"],
       ["pj.s3", ...treino, null, !n && !rodando && !trab, p && !n && s.sfm === "ok" && !rodando && !trab],
       ["pj.s4", pad ? pad.id : "—", pad ? t("pj.default") : t("pj.after"), null, !pad],
     ];
     set("pjEt", et.map(([k, val, d, h, ap, agora], i) => `<${h ? `a href="${esc(h)}"` : "div"} class="card et ${ap ? "ap" : ""} ${agora ? "atual" : ""}"><span class="lbl"><i></i>${i + 1} · ${t(k)}</span><div class="v" title="${esc(val)}">${esc(val)}</div><div class="d" title="${esc(d)}">${esc(d)}</div></${h ? "a" : "div"}>`).join(""));
+    const falhas = Object.entries(s.rodadas || {}).filter(([k, e]) => e && !jobs(s).some(j => j.preset === k));
+    const linhas = jobs(s).map(j => `<a class="pjt" href="#queue"><b>${esc(j.preset || t("step." + j.etapa))}</b><span class="db"><span class="dot ${j.status === "rodando" ? "r" : "o"}"></span> ${t(j.status === "rodando" ? "pj.running" : "pj.queued")}</span>${j.espera ? `<small title="${esc(j.espera)}">${esc(j.espera)}</small>` : ""}</a>`).join("")
+      + falhas.map(([k, e]) => `<div class="pjt"><b>${esc(k)}</b><span class="db"><span class="dot w"></span> ${t("pj.failed")}</span><small title="${esc(e)}">${esc(e)}</small></div>`).join("");
     set("pjTr", `<div class="cab"><span class="lbl">${t("pj.list", {n})}</span>${p ? `<button class="b sm" data-treino>${ic("mais")}${t("pj.new")}</button>` : ""}</div>
-      ${n ? `<div class="lista">${vs.map(x => `<a class="pjt ${x === v ? "on" : ""}" href="${esc(pjHref(s, x.id))}"><b title="${esc(x.id)}">${esc(x.id)}</b><span class="db ${dB(x) != null && dB(x) === melhor ? "melhor" : ""}">${dB(x) != null ? fmt(dB(x), 2) + " dB" : "—"}</span>${x.gerador ? `<small title="${esc(x.gerador)}">${esc(x.gerador)}</small>` : ""}
+      ${linhas && !n ? `<div class="lista">${linhas}</div>` : ""}${n ? `<div class="lista">${linhas}${vs.map(x => `<a class="pjt ${x === v ? "on" : ""}" href="${esc(pjHref(s, x.id))}"><b title="${esc(x.id)}">${esc(x.id)}</b><span class="db ${dB(x) != null && dB(x) === melhor ? "melhor" : ""}">${dB(x) != null ? fmt(dB(x), 2) + " dB" : "—"}</span>${x.gerador ? `<small title="${esc(x.gerador)}">${esc(x.gerador)}</small>` : ""}
         <span class="tg"><span class="pill ${TIPO[tipo(x)].cls}">${t("type." + tipo(x))}</span>${x.id === s.padrao ? `<span class="pill">${t("pj.default_pill")}</span>` : ""}${x.mb != null ? `<span class="pill">${fmt(x.mb, x.mb < 10 ? 1 : 0)} MB</span>` : ""}</span></a>`).join("")}</div>
-        <div class="pe">${t("pj.hint")}</div>` : `<div class="pe" style="border:0;margin:0;padding:0">${t(p ? "pj.hint0" : "pj.outside_long")}</div>`}`);
-    set("pjNovo", `<div><h3>${t("pj.none_t")}</h3><p>${t(p ? "pj.none_p" : "pj.outside_long")}</p>${p ? escolha(s) : ""}</div>`);
+        <div class="pe">${t("pj.hint")}</div>` : `<div class="pe" style="border:0;margin:0;padding:0">${t(p ? "pj.hint0" : s.deleted ? "pj.deleted" : "pj.outside_long")}</div>`}`);
+    set("pjNovo", `<div><h3>${t("pj.none_t")}</h3><p>${t(p ? "pj.none_p" : s.deleted ? "pj.deleted" : "pj.outside_long")}</p>${p ? escolha(s) : ""}</div>`);
     const G = (s.midias || []).filter(g => g.itens.length);
     const abas = [...G.map((g, i) => ({k: "g" + i + g.grupo, nome: g.grupo, n: g.itens.length, g})), ...(!s.externo && fr ? [{k: "fotos", nome: t("pj.tab_photos"), n: fr}] : [])];
     if (!abas.some(a => a.k === PJ.aba)) PJ.aba = abas[0]?.k;
@@ -610,6 +624,7 @@
     return p || (s.midias || []).flatMap(g => g.itens).find(i => i.caminho)?.caminho || (s.fotos || []).find(f => f.caminho)?.caminho || ""; };
   function dlgTreino() {
     const s = pjCena(); if (!s) return;
+    PJ.msg = null;
     $("ov").onclick = null;
     $("ov").innerHTML = `<div class="fundo" data-fecha></div><div class="dlg pjd" role="dialog"><div class="ph"><b style="font:500 20px var(--display)">${t("pj.new")} · ${esc(s.titulo || s.name)}</b><button class="x" data-fecha>✕</button></div>${escolha(s)}</div>`;
   }
@@ -655,12 +670,12 @@
     if (rota() === "agents") { try { [AG, MD] = await Promise.all([P.get("/api/agentes"), P.get("/api/modelo")]); } catch (e) {} render(); }
     if (rota() === "project" && !PR) { try { PR = await P.get("/api/presets"); } catch (e) {} render(); }
     if (rota() === "methods" && !PR) { try { PR = await P.get("/api/presets"); } catch (e) { PR = {presets: []}; } render(); }
-    if (["methods", "queue"].includes(rota()) && !MT.cat) carregaMetodos();
+    if (["methods", "queue", "project"].includes(rota()) && !MT.cat) carregaMetodos();
     if (rota() === "queue") pollFila();
   }
   addEventListener("hashchange", () => {
     const k = rota() === "project" && pq().get("g") + "/" + pq().get("n");
-    if (k !== PJ.k) { PJ.k = k; PJ.aba = null; PJ.mod = ""; }  // another project: first tab, default recipe
+    if (k !== PJ.k) { PJ.k = k; PJ.aba = null; PJ.mod = ""; PJ.msg = null; }  // another project: first tab, default recipe
     $("main").scrollTop = 0; scrollTo(0, 0); abreRota();
   });
 
@@ -729,7 +744,7 @@
     if (el.closest("[data-novo]")) return abreNovo();
     if (el.closest("[data-treino]")) { const s = pjCena(); if (s && !(s.versoes || []).length) return $("pjNovo")?.scrollIntoView({behavior: "smooth", block: "center"}); return dlgTreino(); }
     const md = el.closest("[data-mod]");
-    if (md) { PJ.mod = md.dataset.mod; md.parentNode.querySelectorAll("[data-mod]").forEach(b => b.classList.toggle("on", b === md)); return; }
+    if (md) { PJ.mod = md.dataset.mod; PJ.msg = null; return pintaEscolha(); }
     const ab = el.closest("[data-aba]"); if (ab) { PJ.aba = ab.dataset.aba; return pjParciais(true); }
     const xp = el.closest("[data-exp]");
     if (xp) { try { await P.api("/api/explorer?p=" + encodeURIComponent(xp.dataset.exp)); } catch (x) { alert(x.message); } return; }
@@ -737,13 +752,21 @@
     if (ch) { ch.textContent = t($("pjVis").classList.toggle("cheia") ? "pj.exitfull" : "pj.fullscreen"); return; }
     if (el.closest("[data-rodar]")) {
       const s = pjCena(); if (!s) return;
-      const q = qgn(s), m = PJ.mod;
-      if (!confirm(t("pj.runconfirm", {m: m || t("pj.recipe"), p: s.titulo || s.name}) + (!m && s.train === "ok" ? " " + t("pj.replace") : ""))) return;
+      const q = qgn(s), m = PJ.mod, k = PJ.k, nome = m || t("pj.recipe"), refaz = m && s.rodadas?.[m] != null;
+      const troca = refaz && !s.rodadas[m] ? t("pj.replace_run") : !m && (s.externo ? s.cena?.train : s.train) === "ok" ? t("pj.replace") : "";
+      if (troca && !confirm(t("pj.runconfirm", {m: nome, p: s.titulo || s.name}) + " " + troca)) return;  // asks only when a result is lost
+      PJ.ocupado = true; PJ.msg = null; pintaEscolha();
+      let msg;
       try {
-        if (m) await P.api(`/api/fila?${q}&etapa=teste&preset=${encodeURIComponent(m)}`);
+        if (m) await P.api(`/api/fila?${q}&etapa=teste&preset=${encodeURIComponent(m)}${refaz ? "&refaz=1" : ""}`);
         else { if (s.sfm !== "ok") await P.api(`/api/fila?${q}&etapa=colmap`); await P.api(`/api/fila?${q}&etapa=lichtfeld`); }
-      } catch (x) { return alert(x.message); }
-      fecha(); return pollState();
+        msg = {ok: true, txt: t("pj.queued_ok", {m: nome})};
+      } catch (x) { msg = {ok: false, txt: x.message}; }
+      PJ.ocupado = false; await pollState();
+      if (PJ.k !== k) return;
+      if (msg.ok) fecha();  // the new line in the list of trainings is the receipt; an empty project keeps the chooser and shows the message there
+      PJ.msg = msg; pintaEscolha();
+      return;
     }
     const row = el.closest("[data-href]"); if (row && !el.closest("a,button")) return location.href = row.dataset.href;
     const lg = el.closest("[data-lang]"); if (lg) { localStorage.setItem("sc_lang", lg.dataset.lang); return location.reload(); }

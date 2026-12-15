@@ -3,8 +3,10 @@ Fechar a janela não para nada; "Sair" na bandeja encerra o servidor. Os jobs da
   pythonw painel.pyw            janela + bandeja
   pythonw painel.pyw --bandeja  só bandeja (logon do Windows)
   python  painel.pyw --ico      grava painel.ico (atalho)
+  python  painel.pyw --id X.lnk grava no atalho a identidade da barra de tarefas
 """
-import ctypes, json, os, socket, subprocess, sys, time, urllib.request, webbrowser
+import ctypes, json, os, socket, subprocess, sys, threading, time, urllib.request, uuid, webbrowser
+from ctypes import wintypes
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -53,13 +55,82 @@ def subir():
     return False
 
 
+# ---------------------------------------------------------------- identidade na barra de tarefas
+APPID = "FeiticariaIndustrial.SplatCaster"
+RELANCA = f'"{PYW}" "{HERE / 'painel.pyw'}"'
+
+
+class PKEY(ctypes.Structure):
+    _fields_ = [("fmtid", ctypes.c_byte * 16), ("pid", wintypes.DWORD)]
+
+
+class PVAR(ctypes.Structure):
+    _fields_ = [("vt", wintypes.USHORT), ("r", wintypes.USHORT * 3), ("txt", wintypes.LPWSTR), ("_", ctypes.c_void_p)]
+
+
+def guid(s):
+    return (ctypes.c_byte * 16).from_buffer_copy(uuid.UUID(s).bytes_le)
+
+
+def identidade(alvo):
+    """Dá à janela (HWND) ou ao atalho (.lnk) a identidade do SplatCaster: sem ela a barra de tarefas usa a do navegador, e o pin
+    fica com o ícone do Edge e abre uma aba dele. True = gravou agora; False = já tinha."""
+    ole, sh, ps, iid = ctypes.OleDLL("ole32"), ctypes.OleDLL("shell32"), ctypes.c_void_p(), guid("886d8eeb-8cf2-4446-8d02-cdba1dbdcf99")
+    ctypes.windll.ole32.CoInitialize(None)
+    if isinstance(alvo, int):
+        sh.SHGetPropertyStoreForWindow(wintypes.HWND(alvo), iid, ctypes.byref(ps))
+    else:
+        sh.SHGetPropertyStoreFromParsingName(str(alvo), None, 2, iid, ctypes.byref(ps))  # 2 = GPS_READWRITE
+    vt = ctypes.cast(ctypes.cast(ps, ctypes.POINTER(ctypes.c_void_p))[0], ctypes.POINTER(ctypes.c_void_p))
+    met = lambda i, *a: ctypes.WINFUNCTYPE(ctypes.HRESULT, ctypes.c_void_p, *map(type, a))(vt[i])(ps, *a)  # noqa: E731
+    chave = lambda pid: ctypes.pointer(PKEY(guid("9f4c2855-9f79-4b39-a8d0-e1d42de1d5f3"), pid))  # noqa: E731
+    try:
+        v = PVAR()
+        met(5, chave(5), ctypes.pointer(v))  # GetValue(AppUserModel.ID)
+        tinha = v.vt == 31 and v.txt == APPID
+        ole.PropVariantClear(ctypes.byref(v))
+        if tinha:
+            return False
+        # comando, nome e ícone do pin; o ID por último, como a Microsoft pede
+        for pid, txt in [(2, RELANCA), (4, "SplatCaster"), (3, f"{HERE / 'painel.ico'},0"), (5, APPID)] if isinstance(alvo, int) else [(5, APPID)]:
+            met(6, chave(pid), ctypes.pointer(PVAR(31, txt=txt)))  # SetValue; 31 = VT_LPWSTR
+        met(7)  # Commit
+        return True
+    finally:
+        ctypes.WINFUNCTYPE(ctypes.c_ulong, ctypes.c_void_p)(vt[2])(ps)  # Release
+
+
+def marca_janelas(seg=30):
+    """O navegador cria a janela em outro processo e pode regravar a identidade dele ao carregar a página: confere por 30 s."""
+    if not (HERE / "painel.ico").exists():
+        icone(256).save(HERE / "painel.ico", sizes=ICO)
+    txt = ctypes.create_unicode_buffer(256)
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def ve(h, _):
+        u32.GetClassNameW(wintypes.HWND(h), txt, 256)
+        if txt.value == "Chrome_WidgetWin_1" and u32.IsWindowVisible(wintypes.HWND(h)):
+            u32.GetWindowTextW(wintypes.HWND(h), txt, 256)
+            if txt.value.endswith("SplatCaster"):  # a janela de app mostra só o título da página; a aba comum termina com o nome do navegador
+                try:
+                    identidade(h)
+                except OSError:
+                    pass  # janela fechada no meio
+        return True
+    fim = time.time() + seg
+    while time.time() < fim:
+        u32.EnumWindows(ve, 0)
+        time.sleep(.5)
+
+
 def janela():
     nav = next((n for n in NAVEGADORES if Path(n).exists()), None)
     if nav:
         # GPU dedicada: sem isso o Chrome do notebook desenha na Intel (45 ms/quadro no 4D do trem, contra 7 ms na RTX).
         # O flag só vale ao subir o processo, por isso o perfil próprio: com o Chrome do usuário aberto ele seria ignorado.
-        subprocess.Popen([nav, f"--app={URL}", "--window-size=1440,900", "--force_high_performance_gpu",
+        subprocess.Popen([nav, f"--app={URL}", "--window-size=1440,900", "--disable-features=Translate", "--force_high_performance_gpu",
                           f"--user-data-dir={DATA / 'janela_chrome'}"], creationflags=SOLTO)
+        threading.Thread(target=marca_janelas).start()
     else:
         webbrowser.open(URL)
 
@@ -161,6 +232,9 @@ def icone(px=64):
     return im.resize((px, px), Image.LANCZOS)
 
 
+ICO = [(16, 16), (32, 32), (48, 48), (64, 64), (256, 256)]
+
+
 def bandeja():
     import pystray
     M = pystray.MenuItem
@@ -174,7 +248,10 @@ def bandeja():
 
 if __name__ == "__main__":
     if "--ico" in sys.argv:
-        icone(256).save(HERE / "painel.ico", sizes=[(16, 16), (32, 32), (48, 48), (64, 64), (256, 256)])
+        icone(256).save(HERE / "painel.ico", sizes=ICO)
+        sys.exit()
+    if "--id" in sys.argv:
+        identidade(sys.argv[sys.argv.index("--id") + 1])
         sys.exit()
     k32 = ctypes.WinDLL("kernel32", use_last_error=True)  # windll.GetLastError() pode vir zerado pelo interpretador
     _mutex = k32.CreateMutexW(None, False, "Local\\PainelDeSplatsBandeja")

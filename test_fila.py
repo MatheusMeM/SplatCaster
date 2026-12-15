@@ -195,6 +195,45 @@ try:
     assert "script" in erro(D.salvar_presets, [dict(nome="a", script="x", padrao=True)], tipo=ValueError)
     D.salvar_presets([dict(nome="a", padrao=True)])
     assert json.loads((TMP / "presets.json").read_text(encoding="utf8"))[0]["padrao"] is True
+
+    # treino novo na página de um estudo do Drive: copia os arquivos, herda as poses e enfileira na cena ligada
+    from PIL import Image
+    D.ESTUDOS, R.PROJ = TMP / "estudos", TMP / "_projetos"
+    R.GROUPS["projetos"] = dict(scenes=[], root=R.PROJ)
+    est = D.ESTUDOS / "bule do chá"
+    for sub in ("imagens", "sparse", "docs"):
+        (est / sub).mkdir(parents=True)
+    for i in range(3):
+        Image.new("RGB", (64, 48), (i * 40, 90, 90)).save(est / "imagens" / f"f{i}.jpg")
+    for n in ("images.bin", "points3D.bin", "cameras.bin"):
+        (est / "sparse" / n).write_bytes((3).to_bytes(8, "little"))
+    (est / "v1.ply").write_bytes(b"ply")
+    (est / "docs" / "painel.json").write_text(json.dumps(dict(titulo="Bule", ply="v1.ply", sparse="sparse", imagens="imagens")), encoding="utf8")
+    card = lambda: [c for c in D.scenes_json() if c.get("titulo") == "Bule"]  # noqa: E731
+    assert len(card()) == 1 and card()[0]["treina"] and card()[0]["poses"]
+    assert "preset" in erro(D.enfileirar, "estudos", "bule do chá", "teste", "nao_existe", tipo=Exception).lower() and not R.PROJ.exists()
+    D.enfileirar("estudos", "bule do chá", "teste", "p_lfs")
+    cena = R.GROUPS["projetos"]["scenes"][0]
+    st = R.state(cena)
+    assert cena["name"] == "bule_do_cha" and st["sfm_status"] == "ok" and st["registered"] == 3 and st["frames"] == 3, st
+    assert len(list((R.PROJ / "bule_do_cha/dataset/images").iterdir())) == 3 and len(list((est / "imagens").iterdir())) == 3
+    c, = card()  # um card só, o do estudo, com o job da cena ligada
+    assert c["group"] == "estudos" and [j["preset"] for j in c["jobs"]] == ["p_lfs"] and c["cena"]["n"] == "bule_do_cha", c
+    D.enfileirar("estudos", "bule do chá", "teste", "baseline")  # segundo preset com o primeiro na fila
+    assert len(R.GROUPS["projetos"]["scenes"]) == 1 and len(card()[0]["jobs"]) == 2
+
+    # repetir um preset: só com refaz, e o resultado antigo só sai quando o novo começa
+    D.fila_gravar([])
+    run = R.sdir(R.rodada(cena, "p_lfs"))
+    run.mkdir(parents=True)
+    (run / "state.json").write_text("{}", encoding="utf8")
+    assert card()[0]["rodadas"] == {"p_lfs": ""}
+    assert "já existe" in erro(D.enfileirar, "estudos", "bule do chá", "teste", "p_lfs")
+    D.enfileirar("estudos", "bule do chá", "teste", "p_lfs", True)
+    assert job("teste", "p_lfs")["refaz"] and (run / "state.json").exists()
+    vazio = D.ESTUDOS / "vazio"
+    vazio.mkdir()
+    assert "não tem fotos" in erro(D.cena_do_estudo, "vazio")
     print("test_fila: ok")
 finally:
     shutil.rmtree(TMP, ignore_errors=True)

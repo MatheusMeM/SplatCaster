@@ -25,4 +25,6 @@ $a.WorkingDirectory = $dir
 $a.IconLocation = "$dir\painel.ico,0"
 $a.Description = 'SplatCaster: COLMAP, LichtFeld e testes'
 $a.Save()
+& $py "$dir\painel.pyw" --id $lnk  # mesma identidade da janela: fixar o atalho ou a janela dá no mesmo pin
+if ($LASTEXITCODE -ne 0) { throw 'não gravou a identidade no atalho' }
 "Atalho criado: $lnk"

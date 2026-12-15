@@ -67,6 +67,16 @@ def tempos(d, extras=()):
     return (d.stat().st_ctime if d.exists() else None), (max(ts) if ts else None)
 
 
+def rodadas(d):
+    """{preset que já rodou na cena: motivo da falha, ou "" se deu certo}"""
+    out = {}
+    for f in sorted(d.glob("runs/*/state.json")):
+        st = json.loads(f.read_text(encoding="utf8"))
+        ruim = "fail" in (st.get("sfm_status"), st.get("train_status"))
+        out[f.parent.name] = (st.get("sfm_error") or st.get("train_error") or "falhou") if ruim else ""
+    return out
+
+
 def base_run(r, padrao):
     """Pasta cujo dataset\\ tem as câmeras em que o splat do run foi treinado (o visualizador enquadra por elas):
     dataset\\ do próprio run, o data_path do LichtFeld, ou a pasta padrão (estudo do Drive ou a cena)."""
@@ -107,11 +117,13 @@ def splats_cena(sc, st, padrao=None):
 def scenes_json(only=None):
     out, mb, jobs = [], sizes(), job_por_cena()
     est, pm = estudos(), projetos_midia()
+    ligadas = {}  # estudo do Drive -> card da cena ligada a ele (treinos pedidos na página do estudo)
     fundidos = set()  # cena do lote com estudo do Drive de mesmo nome: um card só, com os splats dos dois
     for gname, g in R.GROUPS.items():
         for sc in g["scenes"]:
-            e = est.get(sc["name"])
-            if only and only != (gname, sc["name"]) and not (e and only == ("estudos", sc["name"])):  # link antigo g=estudos ainda abre
+            lig = sc.get("estudo")
+            e = None if lig else est.get(sc["name"])
+            if only and only != (gname, sc["name"]) and not (only == ("estudos", lig or (e and sc["name"]))):  # link antigo g=estudos ainda abre
                 continue
             d, st = R.sdir(sc), R.state(sc)
             prep = "ok" if "frames" in st else ("rodando" if (d / "input").exists() else "pendente")
@@ -135,6 +147,7 @@ def scenes_json(only=None):
                 ply=f"/file?p={quote(st['ply'])}" if st.get("ply") else None,
                 mb=round(mb.get(str(d), 0) / 2**20), deleted=st.get("deleted"), freed_mb=st.get("freed_mb"),
                 job=(jobs.get((gname, sc["name"])) or [None])[0], jobs=jobs.get((gname, sc["name"]), []), fora=n_fora(sc), fotos_alteradas=st.get("fotos_alteradas"), titulo=sc.get("titulo"),
+                poses=st.get("sfm_status") == "ok", db=(d / "distorted" / "db.db").exists(), rodadas=rodadas(d),
             ))
             vs = splats_cena(sc, st, e and e["dir"]) if not st.get("deleted") else []
             if e:  # splats do Drive primeiro; o mesmo arquivo copiado em runs\ (mesmo tamanho em bytes) aparece uma vez só, com o nome do Drive
@@ -150,6 +163,8 @@ def scenes_json(only=None):
             pid = e.get("padrao") if e and any(v["id"] == e.get("padrao") for v in vs) else vs[0]["id"] if vs else None
             out[-1].update(versoes=vs, padrao=pid, recente=rec, criado=cri,
                            mexido=max(filter(None, (mex, rec)), default=None))
+            if lig and only != (gname, sc["name"]):
+                ligadas[lig] = out.pop()
     # projeto = pasta da raiz de estudos: splats do docs\painel.json + arquivos de estudo (Any4D) no mesmo card
     for nome in sorted((set(est) | set(pm)) - fundidos):
         if only and only != ("estudos", nome):
@@ -167,8 +182,9 @@ def scenes_json(only=None):
         nsp = len(vs)  # rótulo da versão = prefixo do grupo ("Any4D · ...", "E15 · ...")
         vs += [dict(id=f"{f} · {Path(i['nome']).stem}", gerador=f, psnr=None, nota=i["nome"], html=i["url"],
                     mb=max(1, round(i["mb"])), t=i["t"]) for f, i in sorted(htm, key=lambda x: -x[1]["t"])]
-        if not vs:
+        if not vs:  # com treinos do painel, a cena ligada vira o card (fim da função)
             continue
+        lg = ligadas.pop(nome, None)
         p = next((v for v in vs if v["id"] == (e.get("padrao") or a.get("padrao"))), vs[0])
         imgs = [i for g in gs for i in g["itens"] if i["tipo"] in ("jpg", "jpeg", "png")]
         th = e.get("thumb") or (a["pasta"] / a["thumb"] if a.get("thumb") else None)
@@ -181,7 +197,15 @@ def scenes_json(only=None):
             mb=sum(v["mb"] for v in vs), jobs=[], job=None, fora=0, padrao=p["id"], recente=max((v["t"] for v in vs[:nsp]), default=None),
             criado=(sub if sub.is_dir() else a["pasta"]).stat().st_ctime, mexido=max(ts),
             midias=gs, fotos=[dict(url=i["url"], caminho=i["caminho"], nome=i["nome"]) for i in imgs[:5]], n_splats=nsp, n_estudo=len(vs) - nsp,
+            poses=bool(e.get("sparse")), rodadas={}, treina=bool(lg or fonte_estudo(nome)),
         ))
+        if lg:  # os treinos do painel entram ao lado dos do estudo; a versão padrão e os números do card continuam os do estudo
+            c = out[-1]
+            ids = {v["id"] for v in vs}
+            novos = [v | dict(id=v["id"] if v["id"] not in ids else f"painel · {v['id']}", base=v.get("base") or str(R.sdir(scene(lg["group"], lg["name"])))) for v in lg["versoes"]]
+            c.update({k: lg[k] for k in ("kind", "jobs", "job", "poses", "db", "rodadas", "fora", "sfm", "error")}, frames=lg["frames"], registered=lg["registered"],
+                     train="rodando" if lg["train"] == "rodando" else c["train"], versoes=vs + novos, mb=c["mb"] + lg["mb"], n_splats=nsp + len(novos),
+                     cena=dict(g=lg["group"], n=lg["name"], train=lg["train"]), mexido=max(c["mexido"], lg["mexido"] or 0))
     for nome, e in midias().items():
         if only and only != ("estudos", nome):
             continue
@@ -195,7 +219,7 @@ def scenes_json(only=None):
             mb=round(sum(i["mb"] for g in gs for i in g["itens"])), jobs=[], job=None, fora=0, padrao=None, recente=None,
             criado=e["pasta"].stat().st_ctime, mexido=max(ts, default=None),
         ))
-    return out
+    return out + list(ligadas.values())  # estudo que sumiu do Drive: os treinos dele continuam visíveis, no card da cena
 
 
 # ---------------------------------------------------------------- estudos do Drive
@@ -551,6 +575,73 @@ def receber_foto(group, name, arquivo, data):
     return dict(nome=dst.name)
 
 
+VIDEO_EXT = {".mp4", ".mov", ".m4v", ".mkv", ".avi"}
+_preparando = set()
+
+
+def fonte_estudo(nome):
+    """De onde sai o material de um estudo do Drive: as imagens do painel.json (com as poses, se houver), os vídeos ou as fotos
+    de fonte\\ ou dados_brutos\\. None = o estudo não tem arquivo que sirva para treinar."""
+    e, sub = estudos().get(nome, {}), ESTUDOS / nome
+    if (im := e.get("imagens")) and im.is_dir():
+        sp = e.get("sparse")
+        return dict(kind="photos", src=str(im), sparse=str(sp) if sp and (sp / "images.bin").is_file() else None)
+    for d in (sub / "fonte", sub / "dados_brutos"):
+        fs = sorted(f for f in d.glob("*") if f.is_file()) if d.is_dir() else []
+        if v := [str(f) for f in fs if f.suffix.lower() in VIDEO_EXT]:
+            return dict(kind="video", src=v)
+        if sum(f.suffix.lower() in R.IMG_EXT for f in fs) >= 3:
+            return dict(kind="photos", src=str(d))
+    return None
+
+
+def cena_do_estudo(nome):
+    """Cena de trabalho de um estudo do Drive, criada no primeiro treino pedido na página dele. Copia o material para a raiz de
+    dados (o Drive só é lido) e, se o estudo tem poses, começa com o COLMAP pronto. Demora: até ~1 min na primeira vez."""
+    tem = lambda: next((s for s in R.GROUPS["projetos"]["scenes"] if s.get("estudo") == nome), None)  # noqa: E731
+    if sc := tem():
+        return sc
+    f = fonte_estudo(nome)
+    if not f:
+        raise RuntimeError("este projeto não tem fotos nem vídeo em fonte\\ ou dados_brutos\\ para treinar")
+    with _lock_fotos:
+        if nome in _preparando:
+            raise RuntimeError("os arquivos deste projeto já estão sendo preparados; espere terminar")
+        _preparando.add(nome)
+    try:
+        if sc := tem():
+            return sc
+        base, k = slug(nome) or "estudo", 1
+        usados = {s["name"] for g in R.GROUPS.values() for s in g["scenes"]}
+        n = base
+        while n in usados or (R.PROJ / n / "projeto.json").exists():
+            k += 1
+            n = f"{base}_{k}"
+        sc = dict(name=n, estudo=nome, titulo=estudos().get(nome, {}).get("titulo") or nome, kind=f["kind"], src=f["src"], verdict="estudo",
+                  max_photos=10**6, criado=time.strftime("%Y-%m-%d %H:%M"))  # sem subamostra: os mesmos arquivos do estudo
+        d = R.PROJ / n
+        shutil.rmtree(d, ignore_errors=True)  # sem projeto.json = preparo que morreu no meio
+        sv = sc | {"root": R.PROJ}
+        try:
+            R.prep(sv)
+            if (R.state(sv).get("frames") or 0) < 3:
+                raise RuntimeError("menos de 3 fotos abriram; veja os arquivos do projeto")
+            if sp := f.get("sparse"):  # as poses valem para as imagens originais: o dataset leva as originais, sem reduzir
+                shutil.copytree(sp, d / "dataset" / "sparse" / "0")
+                shutil.copytree(f["src"], d / "dataset" / "images")
+                n_bin = lambda a: int.from_bytes(open(Path(sp) / a, "rb").read(8), "little") if (Path(sp) / a).is_file() else None  # noqa: E731,SIM115
+                R.save_state(sv, sfm_status="ok", registered=n_bin("images.bin"), points=n_bin("points3D.bin"), models=1)
+            (d / "projeto.json").write_text(json.dumps(sc, ensure_ascii=False, indent=1), encoding="utf8")  # por último: só cena completa existe
+        except BaseException:
+            shutil.rmtree(d, ignore_errors=True)
+            raise
+        R.GROUPS["projetos"]["scenes"].append(sv)
+        _sizes[0] = 0
+        return sv
+    finally:
+        _preparando.discard(nome)
+
+
 def novo_projeto(titulo):
     nome = slug(titulo)
     if not nome:
@@ -638,15 +729,16 @@ def colmap_vem(group, name):
 usa_colmap_da_cena = M.usa_colmap_da_cena  # preset sem "colmap" (ou pipeline que começa nas poses) treina sobre o COLMAP da cena
 
 
-def enfileirar_teste(group, name, nome):
+def enfileirar_teste(group, name, nome, refaz=False):
     sc, st = scene(group, name), R.state(scene(group, name))
     p = R.preset(nome)
     if st.get("deleted"):
         raise RuntimeError("cena apagada")
     if (st.get("frames") or 0) < 3:
         raise RuntimeError("precisa de pelo menos 3 fotos dentro")
-    if (R.sdir(R.rodada(sc, nome)) / "state.json").exists():
-        raise RuntimeError(f"a rodada {nome} desta cena já existe; apague runs\\{nome} para repetir")
+    existe = (R.sdir(R.rodada(sc, nome)) / "state.json").exists()
+    if existe and not refaz:
+        raise RuntimeError(f"a rodada {nome} desta cena já existe; repita pela página do projeto ou apague runs\\{nome}")
     if any(j["etapa"] == "teste" and j.get("preset") == nome for j in job_por_cena().get((group, name), [])):
         raise RuntimeError(f"{nome} desta cena já está na fila")
     if falta := R.script_faltando(p) + M.faltando(p):
@@ -661,15 +753,21 @@ def enfileirar_teste(group, name, nome):
             raise RuntimeError("preset com reusa_db não pode trocar o extrator")
     with _lock_fila:
         jobs = fila_ler()
-        jobs.append(dict(id=str(time.time_ns()), g=group, n=name, etapa="teste", preset=nome, status="na_fila", criado=time.time()))
+        jobs.append(dict(id=str(time.time_ns()), g=group, n=name, etapa="teste", preset=nome, status="na_fila", criado=time.time())
+                    | (dict(refaz=True) if existe else {}))
         fila_gravar(jobs)
     return dict(ok=True)
 
 
-def enfileirar(group, name, etapa, preset=None):
+def enfileirar(group, name, etapa, preset=None, refaz=False):
+    if etapa == "teste":
+        R.preset(preset)  # preset errado não pode custar o preparo de um estudo
+    if group == "estudos":
+        sc = cena_do_estudo(name)
+        group, name = "projetos", sc["name"]
     sc = scene(group, name)
     if etapa == "teste":
-        return enfileirar_teste(group, name, preset)
+        return enfileirar_teste(group, name, preset, refaz)
     if etapa not in ETAPAS:
         raise KeyError(etapa)
     st = R.state(sc)
@@ -803,8 +901,11 @@ DESACOPLADO = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
 def iniciar(j):
     """O runner nasce desacoplado do servidor: fechar ou reiniciar o painel não mata um COLMAP de 3 h."""
     d = R.sdir(rodada_de(j))
+    if j.get("refaz") and j["etapa"] == "teste" and d.parent.name == "runs" and d.exists():  # o usuário confirmou; o treino antigo vale até este começar
+        shutil.rmtree(d, ignore_errors=True)
     d.mkdir(parents=True, exist_ok=True)
-    cmd = [PY, "-I", str(HERE / "splat_runner.py"), j["etapa"], "--grupo", j["g"], j["n"]]
+    # -EP e não -I: isola igual, mas enxerga o site-packages do usuário, onde o pip instala (Pillow) sem admin
+    cmd = [PY, "-EP", str(HERE / "splat_runner.py"), j["etapa"], "--grupo", j["g"], j["n"]]
     if j["etapa"] == "teste":
         cmd[4:4] = ["--preset", j["preset"]]
     with open(d / "fila.log", "a", encoding="utf8") as log:  # o filho herda o handle; o servidor fecha a cópia dele já
@@ -1496,7 +1597,8 @@ class H(SimpleHTTPRequestHandler):
             if u.path == "/api/presets":
                 return self.send_json(dict(presets=R.presets(), faltando={p["nome"]: onnx_faltando(p["nome"]) for p in R.presets()},
                                            sem_script={p["nome"]: f for p in R.presets() if (f := R.script_faltando(p) + M.faltando(p))},
-                                           baixando=_baixando))
+                                           poses=[p["nome"] for p in R.presets() if usa_colmap_da_cena(p)],
+                                           db=[p["nome"] for p in R.presets() if (M.colmap_de(p) or {}).get("reusa_db")], baixando=_baixando))
             if u.path == "/api/agora":  # barra de status do app: GPU, processos e fila (cache de 8 s em plano.agora)
                 jobs = fila_ler()
                 return self.send_json(plano.agora() | dict(trava=R.gpu_lock().exists(), fila_rodando=sum(j["status"] == "rodando" for j in jobs),
@@ -1564,7 +1666,7 @@ class H(SimpleHTTPRequestHandler):
             if u.path == "/api/upload":
                 return self.send_json(receber_foto(q["g"], q["n"], q["arquivo"], body))
             if u.path == "/api/fila":
-                return self.send_json(enfileirar(q["g"], q["n"], q["etapa"], q.get("preset")))
+                return self.send_json(enfileirar(q["g"], q["n"], q["etapa"], q.get("preset"), q.get("refaz") == "1"))
             if u.path == "/api/tags":
                 return self.send_json(tags_gravar(json.loads(body or b"{}")))
             if u.path == "/api/presets":
