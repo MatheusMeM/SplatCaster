@@ -358,10 +358,6 @@
  "pl.input": "Input",
  "pl.photos": "Photos of the scene",
  "pl.scenePoses": "Poses the scene already has",
- "pl.add": "add step",
- "pl.empty": "Add at least one step.",
- "pl.badstep": "Step {n} does not take what the step before it gives.",
- "pl.endsplat": "The pipeline must end in a splat.",
  "pl.save": "Save pipeline",
  "pl.saved": "Saved as {nome}.",
  "pl.ia": "Ask your AI model",
@@ -384,5 +380,15 @@
  "pl.queuenote": "One test job per scene, in queue order. The scene's own result is not touched.",
  "pl.badjson": "Not valid JSON: the field was left as it was.",
  "pl.failed": "failed",
- "pl.stage": "Stage"
+ "pl.stage": "Stage",
+ "pl.oldserver": "The SplatCaster that is open is an older version without the methods catalog. Close SplatCaster and open it again.",
+ "pl.reload": "Try again",
+ "pl.from": "Start from",
+ "pl.addfinish": "Finishing",
+ "pl.nofinish": "No finishing step takes {tipo} yet.",
+ "pl.dropped": "Removed {l}: it does not take what the training step gives.",
+ "pl.needinstall": "Install before queueing: {l}.",
+ "pl.needscene": "Select at least one scene.",
+ "pl.badname": "Name: lowercase letters, digits and _",
+ "pl.seequeue": "See queue"
 }

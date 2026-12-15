@@ -358,10 +358,6 @@
  "pl.input": "Entrada",
  "pl.photos": "Fotos da cena",
  "pl.scenePoses": "Poses que a cena já tem",
- "pl.add": "adicionar passo",
- "pl.empty": "Adicione pelo menos um passo.",
- "pl.badstep": "O passo {n} não recebe o que o passo anterior entrega.",
- "pl.endsplat": "O pipeline precisa terminar num splat.",
  "pl.save": "Salvar pipeline",
  "pl.saved": "Salvo como {nome}.",
  "pl.ia": "Pedir ao seu modelo de IA",
@@ -384,5 +380,15 @@
  "pl.queuenote": "Um job de teste por cena, na ordem da fila. O resultado próprio da cena não muda.",
  "pl.badjson": "JSON inválido: o campo ficou como estava.",
  "pl.failed": "falhou",
- "pl.stage": "Etapa"
+ "pl.stage": "Etapa",
+ "pl.oldserver": "O SplatCaster aberto é de uma versão anterior e não tem o catálogo de métodos. Feche o SplatCaster e abra de novo.",
+ "pl.reload": "Tentar de novo",
+ "pl.from": "Começar de",
+ "pl.addfinish": "Acabamento",
+ "pl.nofinish": "Nenhum acabamento aceita {tipo} ainda.",
+ "pl.dropped": "Tirei {l}: não recebe o que o treino entrega.",
+ "pl.needinstall": "Instale antes de enfileirar: {l}.",
+ "pl.needscene": "Marque pelo menos uma cena.",
+ "pl.badname": "Nome: letras minúsculas, números e _",
+ "pl.seequeue": "Ver fila"
 }
