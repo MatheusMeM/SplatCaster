@@ -96,15 +96,18 @@ Copy `web/locales/en.json` to `web/locales/xx.json`, translate the values, and a
 
 ## Your own AI model
 
-Each person who installs SplatCaster can plug in their own model and let it run the app. Open **Agents** and fill in **Your AI model**:
+Each person who installs SplatCaster can plug in the AI they already use, or a local model, and let it run the app. Open **Agents**, pick the provider in **Your AI model**, paste the API key and pick the model:
 
 | Server | API URL |
 |---|---|
+| OpenAI (GPT) | `https://api.openai.com/v1`, plus your API key |
+| Google (Gemini) | `https://generativelanguage.googleapis.com/v1beta/openai`, plus your Gemini API key |
+| Anthropic (Claude) | `https://api.anthropic.com/v1`, plus your API key (Anthropic's OpenAI-compatible layer) |
 | Ollama | `http://127.0.0.1:11434/v1` |
 | LM Studio | `http://127.0.0.1:1234/v1` |
 | llama.cpp `llama-server` | `http://127.0.0.1:8080/v1` |
 | vLLM | `http://127.0.0.1:8000/v1` |
-| Cloud provider | its OpenAI-compatible URL, plus an API key |
+| Other cloud provider | its OpenAI-compatible URL, plus an API key |
 
 Any server with the OpenAI chat-completions API and tool calling works. **Test** sends one message, **List models** reads `/models`. Then talk to the model on the same screen: it reads projects, the queue, the GPU and logs, and acts with the same tools as MCP agents.
 

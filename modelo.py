@@ -15,13 +15,17 @@ import mcp_server
 import splat_runner as R
 
 ARQ = R.ROOT / "modelo.json"
-PROVEDORES = [  # atalhos da tela; "outro" é qualquer URL compatível com OpenAI
+PROVEDORES = [  # atalhos da tela; "outro" é qualquer URL compatível com OpenAI. Os da nuvem pedem chave.
+    dict(id="openai", nome="OpenAI (GPT)", url="https://api.openai.com/v1"),
+    dict(id="gemini", nome="Google (Gemini)", url="https://generativelanguage.googleapis.com/v1beta/openai"),
+    dict(id="anthropic", nome="Anthropic (Claude)", url="https://api.anthropic.com/v1"),
     dict(id="ollama", nome="Ollama", url="http://127.0.0.1:11434/v1"),
     dict(id="lmstudio", nome="LM Studio", url="http://127.0.0.1:1234/v1"),
     dict(id="llamacpp", nome="llama.cpp server", url="http://127.0.0.1:8080/v1"),
     dict(id="vllm", nome="vLLM", url="http://127.0.0.1:8000/v1"),
     dict(id="outro", nome="Other (OpenAI-compatible URL)", url=""),
 ]
+NUVEM = {urllib.parse.urlsplit(p["url"]).hostname for p in PROVEDORES[:3]}
 PASSOS = 8  # chamadas de tool por pergunta, no máximo
 SISTEMA = ("You control SplatCaster, an app that turns photos and videos into Gaussian splats on this PC with COLMAP (poses, CPU) "
            "and LichtFeld Studio (training, GPU) through a queue. Use the tools to read the real state before you answer or act. "
@@ -68,7 +72,11 @@ def _base(url):
 def _http(c, caminho, body=None, timeout=120):
     if not c.get("url"):
         raise RuntimeError("no model set up: open Agents and fill in Your AI model")
+    if not c.get("key") and urllib.parse.urlsplit(c["url"]).hostname in NUVEM:
+        raise RuntimeError("this provider needs an API key: paste it in Your AI model")
     h = {"Content-Type": "application/json"} | ({"Authorization": "Bearer " + c["key"]} if c.get("key") else {})
+    if c.get("key") and urllib.parse.urlsplit(c["url"]).hostname == "api.anthropic.com":  # /models there is the native API
+        h |= {"x-api-key": c["key"], "anthropic-version": "2023-06-01"}
     req = urllib.request.Request(_base(c["url"]) + caminho, None if body is None else json.dumps(body).encode(), h)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -211,4 +219,8 @@ if __name__ == "__main__":  # autoteste com um servidor falso compatível com Op
         _http(dict(url="http://127.0.0.1:9"), "/models", timeout=3); raise AssertionError
     except RuntimeError as e:
         assert "no answer" in str(e)
+    try:
+        _http(dict(url="https://api.openai.com/v1"), "/models", timeout=3); raise AssertionError
+    except RuntimeError as e:
+        assert "needs an API key" in str(e)  # cloud without a key: no request leaves the PC
     print("modelo: ok")

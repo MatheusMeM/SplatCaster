@@ -230,14 +230,14 @@
  "a.log": "Ações dos agentes",
  "a.nolog": "Nenhum agente usou ferramenta ainda.",
  "m.title": "Seu modelo de IA",
- "m.txt": "Ligue qualquer modelo com API compatível com OpenAI: local (Ollama, LM Studio, llama.cpp, vLLM) ou o endpoint de um provedor na nuvem. Ele lê o SplatCaster e age pelas mesmas ferramentas dos agentes MCP.",
+ "m.txt": "Ligue a IA que você já usa: OpenAI (GPT), Google (Gemini) ou Anthropic (Claude) com a sua chave de API, ou qualquer servidor compatível com OpenAI, local (Ollama, LM Studio, llama.cpp, vLLM) ou na nuvem. Ele lê o SplatCaster e age pelas mesmas ferramentas dos agentes MCP.",
  "m.provider": "Servidor",
  "m.url": "URL da API",
  "m.model": "Modelo",
  "m.list": "Listar modelos",
  "m.key": "Chave da API",
  "m.keysaved": "salva neste PC · digite para trocar",
- "m.keyopt": "só para provedor na nuvem",
+ "m.keyopt": "obrigatória para OpenAI, Google e Anthropic",
  "m.delkey": "Apagar chave",
  "m.canrun": "Pode mudar a fila e as listas (pôr, reordenar, pausar, lições, papers)",
  "m.canstop": "Pode cancelar jobs rodando",
@@ -307,5 +307,6 @@
  "pj.open_photos": "Abrir fotos",
  "pj.open_viewer": "Abrir no visualizador",
  "pj.open": "Abrir {t}",
- "pj.queued": "na fila"
+ "pj.queued": "na fila",
+ "m.modelph": "Liste os modelos ou digite o nome do modelo"
 }

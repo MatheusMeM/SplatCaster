@@ -304,12 +304,12 @@
   }
 
   function modeloCard() {  // any OpenAI-compatible server: local (Ollama, LM Studio, llama.cpp, vLLM) or a cloud endpoint
-    const pv = MD.provedores.find(p => p.url && MD.url && MD.url.startsWith(p.url))?.id || (MD.url ? "outro" : "ollama");
+    const pv = MD.provedores.find(p => p.url && MD.url && MD.url.startsWith(p.url))?.id || (MD.url ? "outro" : MD.provedores[0].id);
     return `<div class="card"><span class="lbl">${t("m.title")}</span><div class="sub" style="margin:8px 0">${t("m.txt")}</div>
       <form data-modelo class="lf">
         <label class="lbl">${t("m.provider")}</label><select class="inp" name="prov">${MD.provedores.map(p => `<option value="${esc(p.id)}" data-url="${esc(p.url)}"${p.id === pv ? " selected" : ""}>${esc(p.nome)}</option>`).join("")}</select>
-        <label class="lbl">${t("m.url")}</label><input class="inp" name="url" value="${esc(MD.url || MD.provedores.find(p => p.id === pv)?.url || "")}" placeholder="http://127.0.0.1:11434/v1" autocomplete="off">
-        <label class="lbl">${t("m.model")}</label><div style="display:flex;gap:8px"><input class="inp" name="model" list="mdlista" value="${esc(MD.model || "")}" placeholder="qwen3:8b" autocomplete="off" style="flex:1"><button type="button" class="b sm" data-mlista>${t("m.list")}</button></div>
+        <label class="lbl">${t("m.url")}</label><input class="inp" name="url" value="${esc(MD.url || MD.provedores.find(p => p.id === pv)?.url || "")}" placeholder="https://…/v1" autocomplete="off">
+        <label class="lbl">${t("m.model")}</label><div style="display:flex;gap:8px"><input class="inp" name="model" list="mdlista" value="${esc(MD.model || "")}" placeholder="${esc(t("m.modelph"))}" autocomplete="off" style="flex:1"><button type="button" class="b sm" data-mlista>${t("m.list")}</button></div>
         <datalist id="mdlista">${(MD.lista || []).map(m => `<option value="${esc(m)}">`).join("")}</datalist>
         <label class="lbl">${t("m.key")}</label><input class="inp" name="key" type="password" placeholder="${esc(MD.tem_chave ? t("m.keysaved") : t("m.keyopt"))}" autocomplete="off">
         <label class="mck"><input type="checkbox" name="pode_mudar"${MD.pode_mudar ? " checked" : ""}> ${t("m.canrun")}</label>
