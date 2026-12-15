@@ -406,3 +406,46 @@ body.arrastando .main{outline:2px dashed var(--pri);outline-offset:-8px}
  .pj .pjf{flex-direction:column;align-items:stretch}
  .pjd{top:12px}
 }
+/* Methods: pipelines, catalog, chain editor */
+.flt button{height:34px;padding:0 12px;border:1px solid var(--l18);border-radius:999px;font-size:13px;color:var(--body);background:none;white-space:nowrap;cursor:pointer}
+.flt button.on{border-color:var(--pri);color:var(--pri)}
+.mtq{flex:0 1 360px} .pls{display:inline-flex;gap:6px;flex-wrap:wrap}
+.met .cad{font:500 11px var(--mono);color:var(--pri);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plc .tipo,.no .tipo{display:flex;justify-content:space-between;gap:8px;align-items:center;font:500 11px var(--mono);color:var(--label)}
+.plc .ppr{display:flex;flex-direction:column;gap:2px;font-size:12.5px} .plc .ppr small{font:500 11px var(--mono);color:var(--label)}
+.plc .ft{flex-wrap:wrap} .plc .ft a,.plc .ppr a{color:var(--body);text-decoration:underline;text-underline-offset:3px}
+.ped{display:flex;flex-direction:column;gap:14px}
+.pnome{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap} .pnome label{display:flex;flex-direction:column;gap:6px;flex:1;min-width:180px}
+.pnome .inp{border:1px solid var(--l18);background:var(--s1);height:38px}
+.pnome label.adv{flex:none;min-width:0;flex-direction:row;align-items:center;height:38px;font-size:13px;color:var(--body);cursor:pointer}
+.cadeia{display:flex;align-items:flex-start;gap:0;overflow-x:auto;padding:4px 2px 10px}
+.no{flex:0 0 240px;border:1px solid var(--l18);border-radius:12px;background:var(--s1);padding:12px;display:flex;flex-direction:column;gap:8px}
+.no.ini{flex-basis:190px;border-style:dashed} .no.add{flex-basis:200px;border-style:dashed;background:none}
+.no.bad{border-color:var(--warn)}
+.no .nh{display:flex;justify-content:space-between;align-items:center;min-height:20px}
+.no .x{background:none;border:0;color:var(--label);cursor:pointer;font-size:13px;padding:2px 6px;border-radius:6px} .no .x:hover{color:var(--fg);background:var(--s3)}
+.no .sub.mud{color:var(--warn)}
+.seta{flex:0 0 26px;align-self:center;height:1px;background:var(--l30);position:relative;margin-top:-20px}
+.seta:after{content:"";position:absolute;right:0;top:-4px;border:4.5px solid transparent;border-left:6px solid var(--l30);border-right:0}
+.pps{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--l18);padding-top:8px;max-height:340px;overflow:auto}
+.pp{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--body)} .pp span{font:500 11px var(--mono);color:var(--label)}
+.pp.ck{flex-direction:row-reverse;justify-content:flex-end;align-items:center;gap:8px}
+.pp .inp{height:32px;font-size:12.5px} .pp textarea.inp{height:auto;padding:6px 8px;font:12px var(--mono);resize:vertical}
+.pbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;font:500 12px var(--mono)}
+.pbar .ok0{color:var(--pri)} .pbar .warn0{color:var(--warn)}
+.pcs{display:flex;flex-direction:column;max-height:260px;overflow:auto;margin-top:8px} .pcs .op{background:none;border:0;color:var(--fg);cursor:pointer;text-align:left;width:100%}
+.pcs .op:hover{background:var(--s3)}
+.b:disabled{opacity:.45;cursor:not-allowed}
+@media (max-width:760px){ .cadeia{flex-direction:column;align-items:stretch} .no{flex-basis:auto} .seta{width:1px;height:18px;align-self:center;margin:0} .seta:after{display:none} }
+.card .msg{margin-top:8px;display:flex;flex-direction:column;gap:6px;font-size:13px;white-space:pre-wrap}
+.met .h{flex-wrap:wrap} .met .h .pls{justify-content:flex-end} .met .ft{flex-wrap:wrap;row-gap:6px} .met .ft .b{flex:none}
+.pp .inp,.pp select.inp{border:1px solid var(--l18);background:var(--s1);color:var(--fg)} .pp input[type=checkbox]{accent-color:var(--pri)}
+.cadq{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--pri);max-width:100%}
+/* impeccable audit: keyboard focus (the app had none), 12px floor on the new meta text, real remove target */
+:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+.met .cad,.plc .tipo,.no .tipo,.plc .ppr small,.pp span,.pbar,.cadq{font-size:12px}
+.no .x{min-width:28px;min-height:28px;display:inline-flex;align-items:center;justify-content:center} .no .x svg.i{width:14px;height:14px}
+.pp.ck{flex-direction:row;justify-content:flex-start} .pp span{min-width:0;overflow-wrap:anywhere}
+@media (max-width:760px){ .hd .r.mtr{display:flex!important;flex-wrap:wrap;margin:10px 0 0;width:100%} .hd:has(.mtr){flex-wrap:wrap} }
+@media (max-width:760px){ .cadeia .no,.mtq{flex:none} }
+.pnome label.adv{white-space:nowrap;padding-right:4px} .pnome{padding-right:2px}

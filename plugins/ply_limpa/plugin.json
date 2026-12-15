@@ -1,0 +1,11 @@
+{
+ "id": "ply_limpa", "nome": "Limpeza por opacidade", "etapa": "acabamento", "entrada": "splat", "saida": "splat",
+ "descricao": "Tira do PLY as gaussianas quase transparentes. Arquivo menor, mesma cena. Plugin de exemplo, só numpy.",
+ "paper": {"titulo": "Prática comum de poda em 3DGS (ver LightGaussian)", "autores": "Fan et al.", "ano": 2023, "url": "https://arxiv.org/abs/2311.17245"},
+ "repo": "", "licenca": "MIT", "comercial": true, "gpu": false, "tamanho_mb": 0,
+ "instalar": [["{python}", "-c", "import numpy; print('numpy', numpy.__version__)"]],
+ "passos": [["{python}", "{plugin}/limpa.py", "{entrada}", "{saida}/limpo.ply", "{opacidade}"]],
+ "resultado": {"ply": "limpo.ply"},
+ "params": [{"id": "opacidade", "tipo": "float", "padrao": 0.05, "min": 0, "max": 0.9, "rotulo": "Opacidade mínima", "ajuda": "Gaussianas abaixo disto saem"}],
+ "presets": {"suave": {"opacidade": 0.02}, "media": {}, "forte": {"opacidade": 0.1}}
+}

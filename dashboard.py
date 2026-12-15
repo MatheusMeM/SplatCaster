@@ -14,6 +14,7 @@ import splat_runner as R  # GROUPS, state(), sdir(), COLMAP, LFS
 import plano  # aba Plano: estado.md, documentos .md, processos e GPU
 import saber  # lições, papers, Ask
 import mcp_server  # /mcp para agentes
+import metodos as M  # plugins de método e pipelines
 import modelo  # o modelo de IA do próprio usuário
 
 HERE = Path(__file__).parent
@@ -634,9 +635,7 @@ def colmap_vem(group, name):
         (not st.get("sfm_status") and (R.sdir(sc) / "sfm.log").exists())
 
 
-def usa_colmap_da_cena(p):
-    """Preset sem "colmap" treina sobre o COLMAP da cena; preset de script só quando o script pede (Any4D lê as fotos)."""
-    return "colmap" not in p and (not p.get("script") or bool((R.script_de(p) or {}).get("precisa_colmap")))
+usa_colmap_da_cena = M.usa_colmap_da_cena  # preset sem "colmap" (ou pipeline que começa nas poses) treina sobre o COLMAP da cena
 
 
 def enfileirar_teste(group, name, nome):
@@ -650,9 +649,9 @@ def enfileirar_teste(group, name, nome):
         raise RuntimeError(f"a rodada {nome} desta cena já existe; apague runs\\{nome} para repetir")
     if any(j["etapa"] == "teste" and j.get("preset") == nome for j in job_por_cena().get((group, name), [])):
         raise RuntimeError(f"{nome} desta cena já está na fila")
-    if falta := R.script_faltando(p):
+    if falta := R.script_faltando(p) + M.faltando(p):
         raise RuntimeError("este preset roda um script que falta nesta máquina: " + ", ".join(falta))
-    col = p.get("colmap")
+    col = M.colmap_de(p)
     if usa_colmap_da_cena(p) and st.get("sfm_status") != "ok" and not colmap_vem(group, name):
         raise RuntimeError("este preset treina sobre o COLMAP da cena, que não deu ok")
     if col and col.get("reusa_db"):
@@ -865,7 +864,7 @@ _baixando = {}  # modelo -> "baixando" | "erro: ..."
 
 def onnx_faltando(nome_preset):
     """Modelos ONNX que o preset usa e ainda não estão no cache do COLMAP."""
-    col = (R.preset(nome_preset).get("colmap") or {})
+    col = M.colmap_de(R.preset(nome_preset)) or {}
     tipos = [str(v) for f in (col.get("extractor"), col.get("matcher_flags")) for k, v in (f or {}).items() if k.endswith(".type")]
     precisa = {m for t in tipos for m in ONNX.get(t.upper(), [])}
     return sorted(m for m in precisa if not any(p.stat().st_size > 0 for p in CACHE_ONNX.glob(f"*-{m}.onnx")))
@@ -1035,7 +1034,7 @@ def estimativa(sc, etapa, tip):
     col = max(30, tip[1][sc["kind"]] * n ** (2 if sc["kind"] == "photos" else 1))
     if etapa != "teste":
         return col
-    c = next((p for p in R.presets() if p["nome"] == sc["name"]), {"colmap": {}}).get("colmap")  # sem "colmap" = só treino
+    c = M.colmap_de(next((p for p in R.presets() if p["nome"] == sc["name"]), {"colmap": {}}))  # sem "colmap" = só treino
     col = 0 if c is None else col * (.25 if c.get("reusa_db") else 1)  # ponytail: mapper sozinho ~ 1/4 do COLMAP
     return col + tip[0] * iters_de(sc["name"]) / R.ITERS
 
@@ -1043,7 +1042,11 @@ def estimativa(sc, etapa, tip):
 def iters_de(nome):
     """Iterações de treino de um preset (sem "lfs" = o padrão do painel, como no runner)."""
     try:
-        lfs = R.preset(nome).get("lfs") or (R.padrao() or {}).get("lfs") or {}
+        p = R.preset(nome)
+        if "etapas" in p:
+            s = next((s for s in p["etapas"] if s.get("plugin") == "lichtfeld"), None)
+            return int(M.resolve(s)[1]["iters"]) if s else R.ITERS
+        lfs = p.get("lfs") or (R.padrao() or {}).get("lfs") or {}
     except KeyError:  # preset apagado do presets.json com rodada na fila
         lfs = {}
     return int(lfs.get("iters") or R.ITERS)
@@ -1357,7 +1360,9 @@ def salvar_presets(lista):
             raise ValueError(f"{p['nome']}: colmap e lfs são objetos")
         if lfs and not all(isinstance(f, str) for f in lfs.get("flags") or []):
             raise ValueError(f"{p['nome']}: lfs.flags é lista de textos")
-    if any(p.get("padrao") and p.get("script") for p in lista):
+        if "etapas" in p:
+            M.valida_pipeline(p["etapas"])
+    if any(p.get("padrao") and (p.get("script") or "etapas" in p) for p in lista):
         raise ValueError("preset de script não pode ser o padrão: o padrão vale para o COLMAP e o LichtFeld das cenas")
     if sum(bool(p.get("padrao")) for p in lista) > 1:
         raise ValueError("só um preset pode ser o padrão")
@@ -1365,6 +1370,29 @@ def salvar_presets(lista):
         shutil.copy2(R.PRESETS, R.PRESETS.with_name(f"presets_BACKUP_{time.strftime('%Y%m%d_painel%H%M%S')}.json"))
     R.PRESETS.write_text(json.dumps(lista, ensure_ascii=False, indent=1), encoding="utf8")
     return dict(ok=True, presets=lista)
+
+
+def salvar_pipeline(p):
+    """Grava (ou troca) um preset com "etapas"; os outros presets ficam como estão."""
+    if not isinstance(p, dict):
+        raise ValueError("pipeline é um objeto")
+    novo = dict(nome=str(p.get("nome", "")), descricao=str(p.get("descricao") or "")[:400], etapas=p.get("etapas"))
+    if any(x["nome"] == novo["nome"] and "etapas" not in x for x in R.presets()):
+        raise ValueError(f"{novo['nome']} é um preset do formato antigo; salve o pipeline com outro nome")
+    return salvar_presets([x for x in R.presets() if x["nome"] != novo["nome"]] + [novo])
+
+
+def pipeline_fila(d):
+    """Um pipeline em várias cenas: um job de teste por cena, como a fila de render do Resolve. Erro de uma cena não para as outras."""
+    R.preset(d.get("nome") or "")
+    out = []
+    for g, n in d.get("cenas") or []:
+        try:
+            enfileirar(g, n, "teste", d["nome"])
+            out.append(dict(g=g, n=n, ok=True))
+        except (RuntimeError, KeyError, ValueError) as e:
+            out.append(dict(g=g, n=n, ok=False, erro="cena não encontrada" if isinstance(e, KeyError) else str(e)))
+    return dict(ok=any(x["ok"] for x in out), cenas=out)
 
 
 def runs_json(group, name):
@@ -1467,13 +1495,16 @@ class H(SimpleHTTPRequestHandler):
                 return self.send_json(tags_ler())
             if u.path == "/api/presets":
                 return self.send_json(dict(presets=R.presets(), faltando={p["nome"]: onnx_faltando(p["nome"]) for p in R.presets()},
-                                           sem_script={p["nome"]: f for p in R.presets() if (f := R.script_faltando(p))},
+                                           sem_script={p["nome"]: f for p in R.presets() if (f := R.script_faltando(p) + M.faltando(p))},
                                            baixando=_baixando))
             if u.path == "/api/agora":  # barra de status do app: GPU, processos e fila (cache de 8 s em plano.agora)
                 jobs = fila_ler()
                 return self.send_json(plano.agora() | dict(trava=R.gpu_lock().exists(), fila_rodando=sum(j["status"] == "rodando" for j in jobs),
                                                            fila_espera=sum(j["status"] == "na_fila" for j in jobs),
                                                            pausada=pausa_arq().exists(), vram=aviso_vram_fila(plano.agora().get("gpu"))))
+            if u.path == "/api/metodos":  # catálogo de plugins e cada preset como cadeia de etapas
+                P = M.plugins()
+                return self.send_json(dict(plugins=M.publico(P), cadeias={p["nome"]: M.cadeia(p, P) for p in R.presets()}))
             if u.path == "/api/licoes":
                 return self.send_json(dict(licoes=saber.licoes()))
             if u.path == "/api/agentes":
@@ -1538,6 +1569,12 @@ class H(SimpleHTTPRequestHandler):
                 return self.send_json(tags_gravar(json.loads(body or b"{}")))
             if u.path == "/api/presets":
                 return self.send_json(salvar_presets(json.loads(body or b"[]")))
+            if u.path == "/api/plugins/instalar":  # o usuário viu licença e tamanho e confirmou na tela
+                return self.send_json({k: v for k, v in M.instalar(q["id"], q.get("ok") == "1").items() if k != "thread"})
+            if u.path == "/api/pipeline":
+                return self.send_json(salvar_pipeline(json.loads(body or b"{}")))
+            if u.path == "/api/pipeline/fila":
+                return self.send_json(pipeline_fila(json.loads(body or b"{}")))
             if u.path == "/api/modelos/baixar":  # o usuário confirmou na página (~50 MB do GitHub)
                 return self.send_json(baixar_onnx(onnx_faltando(q["preset"])))
             if u.path == "/api/licoes":

@@ -1,0 +1,7 @@
+{
+ "id": "dgs4d", "nome": "4DGS (gsplat + deformação)", "etapa": "treino", "entrada": "poses", "saida": "splat4d", "maquina": "4dgs",
+ "descricao": "Gaussianas com campo de deformação no tempo, sobre o COLMAP da cena. O painel mostra o instante da foto 1.",
+ "paper": {"titulo": "4D Gaussian Splatting for Real-Time Dynamic Scene Rendering", "autores": "Wu et al.", "ano": 2024, "url": "https://arxiv.org/abs/2310.08528"},
+ "repo": "https://github.com/nerfstudio-project/gsplat", "licenca": "Apache-2.0 (gsplat) + script próprio", "comercial": true, "gpu": true, "vram_gb": 27,
+ "configurar": "Comandos em scripts.4dgs do splatcaster.json desta máquina. Usa a GPU inteira: não rodar junto com outro treino."
+}

@@ -1,0 +1,7 @@
+{
+ "id": "any4d", "nome": "Any4D", "etapa": "treino", "entrada": "fotos", "saida": "splat4d", "maquina": "any4d",
+ "descricao": "Reconstrução 4D feed-forward: nuvem que anima a partir das fotos. Abre no player Any4D.",
+ "paper": {"titulo": "Any4D: Unified Feed-Forward Metric 4D Reconstruction", "autores": "Karhade et al.", "ano": 2025, "url": "https://arxiv.org/abs/2512.10935"},
+ "repo": "https://github.com/Any-4D/Any4D", "licenca": "Apache-2.0 (código; checkpoint a conferir)", "comercial": true, "gpu": true, "vram_gb": 16,
+ "configurar": "Comandos em scripts.any4d do splatcaster.json desta máquina."
+}

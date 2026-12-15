@@ -70,6 +70,16 @@ FERRAMENTAS = [  # (nome, título, descrição, schema, função, tipo) tipo: re
      _log, "read"),
     ("list_presets", "List methods", "Presets (methods) a test job can use.", S(),
      lambda D, a: [dict(name=p["nome"], description=p.get("descricao")) for p in R.presets()], "read"),
+    ("list_plugins", "List method plugins",
+     "Installed and installable methods (papers) by stage (poses, treino, acabamento), with input/output types, parameters, "
+     "presets and license. A pipeline chains them: the first takes fotos or poses, each next one takes the previous output.",
+     S(), lambda D, a: D.M.publico(), "read"),
+    ("save_pipeline", "Save a pipeline",
+     "Save (or replace) a preset made of steps. Each step is {plugin, preset?, params?}. It is checked before saving. "
+     "Run it with enqueue stage teste.",
+     S(nome=STR("Preset name: a-z, 0-9, _"), descricao=STR("One line", opcional=True),
+       etapas=dict(type="array", items=dict(type="object"), description="Steps, from list_plugins")),
+     lambda D, a: D.salvar_pipeline(a), "run"),
     ("list_tags", "List tags", "Tags and which projects carry them.", S(), lambda D, a: D.tags_ler(), "read"),
     ("enqueue", "Add a job to the queue",
      "Queue COLMAP (poses, CPU), LichtFeld (training, GPU) or a preset test. The queue starts it when its turn and the GPU come. "

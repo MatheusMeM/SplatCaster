@@ -39,6 +39,7 @@
     up: '<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>',
     cards: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
     rows: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+    x: '<path d="M6 6l12 12M18 6L6 18"/>',
   };
   const ic = k => `<svg class="i" viewBox="0 0 24 24">${I[k]}</svg>`;
   const ROTAS = [["projects", "proj"], ["queue", "fila"], ["methods", "met"], ["knowledge", "saber"], ["agents", "ag"]];
@@ -211,7 +212,7 @@
     const mv = (i, d) => { const k = ids.indexOf(i.id) + d; return i.id && k >= 0 && k < ids.length ? `<button class="mv" data-mover="${esc(i.id)}" data-d="${d}" title="${esc(t(d < 0 ? "q.up" : "q.down"))}">${d < 0 ? "▲" : "▼"}</button>` : `<span class="mv"></span>`; };
     const prox = `<div class="card"><div class="kv"><span class="lbl">${t("q.next")}${ids.length > 1 ? " · " + t("q.drag") : ""}</span><span class="lbl">${t("q.start")}</span></div>
       ${C.pausada ? `<div class="warn">${t("q.pausedtxt")}</div>` : ""}${vramAviso()}
-      ${W.length ? W.map((i, n) => `<div class="jq"${i.id ? ` draggable="true" data-jid="${esc(i.id)}"` : ""}><span class="hdl">${i.id ? "⋮⋮" : ""}</span><span class="ix">${n + 1}</span><div class="th" style="width:52px;height:38px;${th(i.g, i.n)}"></div><div class="nm"><b>${esc(i.titulo)}</b><small>${t("step." + i.etapa)} · ~${dur(i.est)}${i.espera ? " · " + esc(i.espera) : ""}</small></div><span class="ini">${C.pausada ? "—" : hm(i.inicio_prev)}</span>${mv(i, -1)}${mv(i, 1)}${i.id ? `<button class="xx" data-cancel="${esc(i.id)}" title="${esc(t("q.remove"))}">✕</button>` : ""}</div>`).join("")
+      ${W.length ? W.map((i, n) => `<div class="jq"${i.id ? ` draggable="true" data-jid="${esc(i.id)}"` : ""}><span class="hdl">${i.id ? "⋮⋮" : ""}</span><span class="ix">${n + 1}</span><div class="th" style="width:52px;height:38px;${th(i.g, i.n)}"></div><div class="nm"><b>${esc(i.titulo)}</b><small>${t("step." + i.etapa)} · ~${dur(i.est)}${i.preset && MT.cat?.cadeias?.[i.preset] ? `<span class="cadq" title="${esc(cadeiaTxt(MT.cat.cadeias[i.preset]))}">${esc(cadeiaTxt(MT.cat.cadeias[i.preset]))}</span>` : ""}${i.espera ? " · " + esc(i.espera) : ""}</small></div><span class="ini">${C.pausada ? "—" : hm(i.inicio_prev)}</span>${mv(i, -1)}${mv(i, 1)}${i.id ? `<button class="xx" data-cancel="${esc(i.id)}" title="${esc(t("q.remove"))}">✕</button>` : ""}</div>`).join("")
         : `<div class="sub" style="margin-top:10px">${t("q.empty")}</div>`}</div>`;
     const OK = {ok: "ok", falhou: "fail", cancelado: ""};
     const hist = `<div class="card"><span class="lbl">${t("q.history")}</span>${(C.historico || []).slice(0, 12).map(j => `<div class="hq"><span class="dot ${j.status === "ok" ? "" : "s"}"></span><b>${esc(j.n)}</b><span class="sub">${t("step." + j.etapa)}</span>
@@ -223,23 +224,176 @@
       ${tl}<div class="fq"><div style="display:flex;flex-direction:column;gap:14px">${run}</div>${prox}</div><div class="fq">${hist}${regras}</div>`;
   }
 
-  // ---- Methods (presets)
-  function metodos() {
-    if (!PR) return `<div class="hd"><div><h1>${t("nav.methods")}</h1></div></div><div class="vazio">${t("loading")}</div>`;
+  // ---- Methods: pipelines (each preset as a chain), plugin catalog, chain editor
+  const MT = {aba: localStorage.getItem("sc_mt") || "pipes", cat: null, q: "", ef: "", ed: null, adv: false, cenas: new Set(), msg: null, ia: null, iaOn: false};
+  const plg = id => (MT.cat?.plugins || []).find(m => m.id === id);
+  const cadeiaTxt = L => (L || []).map(s => (plg(s.plugin)?.nome || s.plugin) + (s.preset ? " · " + s.preset : "")).join(" → ");
+  async function carregaMetodos() {
+    try { MT.cat = await P.get("/api/metodos"); } catch (e) { MT.cat = MT.cat || {plugins: [], cadeias: {}}; }
+    render();
+    if (MT.cat.plugins.some(m => m.status === "instalando")) setTimeout(carregaMetodos, 3000);
+  }
+  const valores = (m, s) => ({...Object.fromEntries((m.params || []).map(p => [p.id, p.padrao])), ...(m.presets?.[s.preset] || {}), ...(s.params || {})});
+  function abreEd(nome) {  // a legacy preset opens as a copy: the old format stays as it is for testes.html
+    const p = (PR?.presets || []).find(x => x.nome === nome), L = structuredClone(MT.cat?.cadeias?.[nome] || [{plugin: "colmap", preset: "sift"}, {plugin: "lichtfeld", preset: "7k"}]);
+    MT.ed = {nome: p ? (p.etapas ? p.nome : p.nome + "_p") : "", descricao: p?.descricao || "", inicio: plg(L[0]?.plugin)?.entrada === "poses" ? "poses" : "fotos", etapas: L};
+    MT.aba = "ed"; MT.msg = MT.ia = null; localStorage.setItem("sc_mt", "ed");
+  }
+  const tipoAntes = k => k ? plg(MT.ed.etapas[k - 1].plugin)?.saida : MT.ed.inicio;
+  function cadeiaOk() {
+    const L = MT.ed.etapas, fim = plg(L.at(-1)?.plugin)?.saida;
+    const ruim = L.findIndex((s, k) => plg(s.plugin)?.entrada !== tipoAntes(k));
+    return !L.length ? t("pl.empty") : ruim >= 0 ? t("pl.badstep", {n: ruim + 1}) : !["splat", "splat4d"].includes(fim) ? t("pl.endsplat") : "";
+  }
+  function selo(m) {
+    const nc = m.comercial === false ? `<span class="pill no" title="${esc(m.licenca)}">${t("pl.noncom")}</span>` : "";
+    return nc + (m.testado === false ? `<span class="pill ex">${t("pl.untested")}</span>` : "");
+  }
+  function botaoPlugin(m) {
+    if (m.status === "instalado") return `<span class="pill ok">${t("pl.installed")}</span>`;
+    if (m.status === "instalando") return `<span class="pill ex"><span class="dot r"></span>${t("pl.installing")}</span>`;
+    if (m.status.startsWith("erro")) return `<button class="b sm" data-inst="${esc(m.id)}" title="${esc(m.status)}">${t("pl.retry")}</button>`;
+    if (m.maquina) return `<span class="pill no" title="${esc(t("pl.machinehint"))}">${t("m.noscript")}</span>`;
+    if (m.nativo) return `<span class="pill no">${t("m.notbuilt")}</span>`;
+    return `<button class="b sm p" data-inst="${esc(m.id)}">${t("pl.install")}</button>`;
+  }
+  function pipes() {
     const L = PR.presets || [];
     const met = p => {
       const c = p.colmap || {}, ex = c.extractor || {}, gpu = ex["FeatureExtraction.use_gpu"] || (c.matcher_flags || {})["FeatureMatching.use_gpu"];
       const falta = [...((PR.faltando || {})[p.nome] || []), ...((PR.sem_script || {})[p.nome] || [])];
-      const pills = [gpu ? `<span class="pill ex">${t("m.gpu")}</span>` : "", falta.length ? `<span class="pill no" title="${esc(falta.join("\n"))}">${t(PR.sem_script?.[p.nome] ? "m.noscript" : "m.missing")}</span>` : "", p.nome === "baseline" ? `<span class="pill ok">${t("m.default")}</span>` : ""].join("");
-      const ft = [ex["FeatureExtraction.type"] || (Object.keys(ex).length ? "SIFT+" : "SIFT"), c.reusa_db ? t("m.reuses") : "", p.lfs?.iters ? `${fmt(p.lfs.iters)} it` : ""].filter(Boolean);
-      return `<div class="met ${p.nome === "baseline" ? "pad" : ""}"><div class="h"><b>${esc(p.nome)}</b>${pills}</div><div class="ev2">${esc(p.descricao || "")}</div><div class="ft">${ft.map(x => `<span>${esc(x)}</span>`).join("")}</div></div>`;
+      const pills = [gpu ? `<span class="pill ex">${t("m.gpu")}</span>` : "", falta.length ? `<span class="pill no" title="${esc(falta.join("\n"))}">${t(PR.sem_script?.[p.nome] ? "m.noscript" : "m.missing")}</span>` : "", p.nome === "baseline" ? `<span class="pill ok">${t("m.default")}</span>` : "", p.etapas ? `<span class="pill">${t("pl.pipeline")}</span>` : ""].join("");
+      const ft = [ex["FeatureExtraction.type"] || (p.colmap ? (Object.keys(ex).length ? "SIFT+" : "SIFT") : ""), c.reusa_db ? t("m.reuses") : "", p.lfs?.iters ? `${fmt(p.lfs.iters)} it` : ""].filter(Boolean);
+      const cad = MT.cat?.cadeias?.[p.nome];
+      return `<div class="met ${p.nome === "baseline" ? "pad" : ""}"><div class="h"><b>${esc(p.nome)}</b><span class="pls">${pills}</span></div><div class="ev2">${esc(p.descricao || "")}</div>
+        ${cad ? `<div class="cad" title="${esc(cadeiaTxt(cad))}">${esc(cadeiaTxt(cad))}</div>` : ""}
+        <div class="ft">${ft.map(x => `<span>${esc(x)}</span>`).join("")}${MT.cat ? `<button class="b sm g" data-pe="${esc(p.nome)}">${t(p.etapas ? "pl.edit" : "pl.copy")}</button>` : ""}</div></div>`;
     };
-    return `<div class="hd"><div><span class="lbl">${t("m.summary", {n: L.length})}</span><h1>${t("nav.methods")}</h1></div><div class="r"><a class="b" href="testes.html">${t("m.edit")}</a></div></div>
-      <div class="grupo"><span class="lbl">${t("m.pipeline")}</span><div class="mets">
+    return `<div class="grupo"><span class="lbl">${t("m.pipeline")}</span><div class="mets">
         <div class="met pad"><div class="h"><b>COLMAP</b><span class="pill ok">CPU</span></div><div class="ev2">${t("m.colmap")}</div></div>
         <div class="met pad"><div class="h"><b>LichtFeld Studio</b><span class="pill ok">GPU</span></div><div class="ev2">${t("m.lfs")}</div><div class="ft"><span>${S?.build?.exe ? t("m.built") : t("m.notbuilt")}</span></div></div></div></div>
       <div class="grupo"><span class="lbl">${t("m.presets")}</span>${L.length ? `<div class="mets">${L.map(met).join("")}</div>` : `<div class="vazio">${t("m.none")}</div>`}</div>`;
   }
+  function catalogo() {
+    if (!MT.cat) return `<div class="vazio">${t("loading")}</div>`;
+    const q = MT.q.trim().toLowerCase();
+    const L = MT.cat.plugins.filter(m => (!MT.ef || m.etapa === MT.ef) && `${m.nome} ${m.id} ${m.descricao || ""} ${m.paper?.titulo || ""} ${m.paper?.autores || ""} ${m.licenca}`.toLowerCase().includes(q));
+    const chip = (v, txt) => `<button class="${MT.ef === v ? "on" : ""}" aria-pressed="${MT.ef === v}" data-ef="${v}">${txt}</button>`;
+    const card = m => `<div class="met plc"><div class="h"><b>${esc(m.nome)}</b>${botaoPlugin(m)}</div>
+      <div class="tipo"><span class="lbl">${t("pl.st." + m.etapa)}</span><span class="num">${esc(t("pl.t." + m.entrada))} → ${esc(t("pl.t." + m.saida))}</span></div>
+      <div class="ev2">${esc(m.descricao || "")}</div>
+      ${m.paper?.titulo ? `<div class="ppr">${link(m.paper.url, esc(m.paper.titulo))}<small>${esc([m.paper.autores, m.paper.ano].filter(Boolean).join(" · "))}</small></div>` : ""}
+      <div class="ft"><span title="${esc(t("pl.license"))}">${esc(m.licenca)}</span><span>${m.gpu ? "GPU" + (m.vram_gb ? ` ${m.vram_gb} GB` : "") : "CPU"}</span>${m.tamanho_mb ? `<span>${P.mb(m.tamanho_mb * 2 ** 20)}</span>` : ""}${m.repo ? link(m.repo, "repo ↗") : ""}<span class="pls">${selo(m)}</span></div></div>`;
+    return `<div class="tb"><form data-mtq class="mtq"><input class="inp" name="q" value="${esc(MT.q)}" placeholder="${esc(t("pl.search"))}" autocomplete="off" aria-label="${esc(t("pl.search"))}"></form>
+        <div class="flt" role="group" aria-label="${esc(t("pl.stage"))}">${chip("", t("f.all"))}${["poses", "treino", "acabamento"].map(x => chip(x, t("pl.st." + x))).join("")}</div></div>
+      ${L.length ? `<div class="mets">${L.map(card).join("")}</div>` : `<div class="vazio">${t("empty.filter")}</div>`}
+      <div class="sub">${t("pl.catnote")}</div>`;
+  }
+  function campoParam(k, p, v) {
+    const n = `p${k}.${p.id}`, a = `name="${esc(n)}" data-pp="${k}" data-id="${esc(p.id)}" data-tipo="${p.tipo}"`;
+    const ctl = p.tipo === "bool" ? `<input type="checkbox" ${a}${v ? " checked" : ""}>`
+      : p.tipo === "enum" ? `<select class="inp" ${a}>${p.opcoes.map(o => `<option value="${esc(o)}"${o === v ? " selected" : ""}>${esc(o || "—")}</option>`).join("")}</select>`
+      : p.tipo === "lista" ? `<textarea class="inp" rows="2" ${a}>${esc((v || []).join("\n"))}</textarea>`
+      : p.tipo === "dict" ? `<textarea class="inp mono" rows="3" ${a}>${esc(Object.keys(v || {}).length ? JSON.stringify(v, null, 1) : "")}</textarea>`
+      : `<input class="inp" ${p.tipo === "texto" ? "" : `type="number" step="${p.tipo === "int" ? 1 : "any"}"${p.min != null ? ` min="${p.min}"` : ""}${p.max != null ? ` max="${p.max}"` : ""}`} value="${esc(v ?? "")}" ${a}>`;
+    const r = `<span title="${esc(p.ajuda || "")}">${esc(p.rotulo || p.id)}</span>`;
+    return p.tipo === "bool" ? `<label class="pp ck">${ctl}${r}</label>` : `<label class="pp">${r}${ctl}</label>`;
+  }
+  function editor() {
+    if (!MT.cat) return `<div class="vazio">${t("loading")}</div>`;
+    if (!MT.ed) abreEd();
+    const E = MT.ed, P0 = MT.cat.plugins, erro = cadeiaOk();
+    const no = (s, k) => {
+      const m = plg(s.plugin), antes = tipoAntes(k), ok = m && m.entrada === antes;
+      const ops = P0.filter(x => x.entrada === antes || x.id === s.plugin);
+      return `<i class="seta" aria-hidden="true"></i><div class="no${ok ? "" : " bad"}"><div class="nh"><span class="lbl">${m ? t("pl.st." + m.etapa) : "?"}</span><button type="button" class="x" data-rm="${k}" aria-label="${esc(t("pl.remove"))}" title="${esc(t("pl.remove"))}">${ic("x")}</button></div>
+        <select class="inp" data-np="${k}" aria-label="${esc(t("pl.method"))}">${ops.map(x => `<option value="${esc(x.id)}"${x.id === s.plugin ? " selected" : ""}>${esc(x.nome)}</option>`).join("")}${m ? "" : `<option selected>${esc(s.plugin)}</option>`}</select>
+        ${m && Object.keys(m.presets || {}).length ? `<select class="inp" data-npr="${k}" aria-label="${esc(t("pl.preset"))}"><option value="">${t("pl.defaults")}</option>${Object.keys(m.presets).map(x => `<option${x === s.preset ? " selected" : ""}>${esc(x)}</option>`).join("")}</select>` : ""}
+        <div class="tipo"><span class="num">${m ? `${esc(t("pl.t." + m.entrada))} → ${esc(t("pl.t." + m.saida))}` : ""}</span><span class="pls">${m ? selo(m) + (m.status === "instalado" ? "" : `<span class="pill no">${t("pl.notinstalled")}</span>`) : ""}</span></div>
+        ${s.params && Object.keys(s.params).length && !MT.adv ? `<div class="sub mud">${t("pl.changed", {n: Object.keys(s.params).length})}</div>` : ""}
+        ${MT.adv && m ? `<div class="pps">${(m.params || []).map(p => campoParam(k, p, valores(m, s)[p.id])).join("") || `<span class="sub">${t("pl.noparams")}</span>`}</div>` : ""}</div>`;
+    };
+    const ult = MT.ed.etapas.length ? plg(E.etapas.at(-1).plugin)?.saida : E.inicio, mais = P0.filter(x => x.entrada === ult);
+    const cs = cenas().filter(s => s.frames >= 3);
+    return `<form data-ped class="ped">
+      <div class="pnome"><label><span class="lbl">${t("pl.name")}</span><input class="inp" name="nome" value="${esc(E.nome)}" placeholder="meu_pipeline" autocomplete="off" pattern="[a-z0-9_]{1,40}"></label>
+        <label style="flex:2"><span class="lbl">${t("pl.desc")}</span><input class="inp" name="descricao" value="${esc(E.descricao)}" autocomplete="off"></label>
+        <label class="adv"><input type="checkbox" data-adv${MT.adv ? " checked" : ""}> ${t("pl.adv")}</label></div>
+      <div class="cadeia"><div class="no ini"><div class="nh"><span class="lbl">${t("pl.input")}</span></div>
+          <select class="inp" data-pin aria-label="${esc(t("pl.input"))}"><option value="fotos"${E.inicio === "fotos" ? " selected" : ""}>${t("pl.photos")}</option><option value="poses"${E.inicio === "poses" ? " selected" : ""}>${t("pl.scenePoses")}</option></select></div>
+        ${E.etapas.map(no).join("")}
+        ${mais.length ? `<i class="seta" aria-hidden="true"></i><div class="no add"><select class="inp" data-padd aria-label="${esc(t("pl.add"))}"><option value="">+ ${t("pl.add")}</option>${mais.map(x => `<option value="${esc(x.id)}">${esc(t("pl.st." + x.etapa))}: ${esc(x.nome)}</option>`).join("")}</select></div>` : ""}</div>
+      <div class="pbar"><span class="${erro ? "warn0" : "ok0"}">${erro || "✓ " + esc(cadeiaTxt(E.etapas))}</span><button type="button" class="b p" data-psave${erro ? " disabled" : ""}>${t("pl.save")}</button></div>
+      ${MT.msg ? `<div class="${MT.msg.ok ? "sub" : "warn"}">${esc(MT.msg.txt)}</div>` : ""}
+      </form>
+      <div class="fq"><div class="card"><span class="lbl">${t("pl.ia")}</span><div class="sub" style="margin-top:6px">${t("pl.iahint")}</div>
+        <form data-pia class="askf"><input class="inp" name="q" placeholder="${esc(t("pl.iaph"))}" autocomplete="off"><button class="b p sm"${MT.iaOn ? " disabled" : ""}>${t(MT.iaOn ? "m.thinking" : "pl.iasend")}</button></form>
+        ${MT.ia ? `<div class="msg">${(MT.ia.acoes || []).map(a => `<span class="pill ${a.ok ? "ok" : "no"}" title="${esc(a.erro || JSON.stringify(a.args))}">${esc(a.tool)}${a.ok ? "" : " · " + esc(t("pl.failed"))}</span>`).join(" ")}<div>${esc(MT.ia.resposta || "")}</div></div>` : ""}</div>
+      <div class="card"><div class="kv"><span class="lbl">${t("pl.scenes")}</span><span class="lbl">${t("pl.nsel", {n: MT.cenas.size})}</span></div>
+        <div class="pcs">${cs.map(s => `<button type="button" class="op" role="checkbox" aria-checked="${MT.cenas.has(key(s))}" data-pc="${esc(key(s))}"><span class="cb ${MT.cenas.has(key(s)) ? "on" : ""}"></span>${esc(s.titulo || s.name)}<small>${t("photos", {n: s.frames})}</small></button>`).join("") || `<div class="sub">${t("empty.none")}</div>`}</div>
+        <button type="button" class="b p" data-pq style="margin-top:10px;width:100%"${MT.cenas.size && !erro ? "" : " disabled"}>${t("pl.enqueue", {n: MT.cenas.size})}</button>
+        <div class="sub" style="margin-top:8px">${t("pl.queuenote")}</div></div></div>`;
+  }
+  function metodos() {
+    if (!PR) return `<div class="hd"><div><h1>${t("nav.methods")}</h1></div></div><div class="vazio">${t("loading")}</div>`;
+    const ab = (k, txt) => `<a href="#methods" role="tab" aria-selected="${MT.aba === k}" data-mt="${k}" class="${MT.aba === k ? "on" : ""}">${txt}</a>`;
+    const n = MT.cat?.plugins?.length;
+    return `<div class="hd"><div><span class="lbl">${t("m.summary", {n: (PR.presets || []).length})}${n ? " · " + t("pl.nplugins", {n}) : ""}</span><h1>${t("nav.methods")}</h1></div>
+        <div class="r mtr"><span class="seg" role="tablist">${ab("pipes", t("pl.tab.pipes"))}${ab("cat", t("pl.tab.cat"))}${ab("ed", t("pl.tab.ed"))}</span>
+        <button class="b" data-pnovo>+ ${t("pl.new")}</button><a class="b" href="testes.html">${t("m.edit")}</a></div></div>
+      ${MT.aba === "cat" ? catalogo() : MT.aba === "ed" ? editor() : pipes()}`;
+  }
+  async function recarregaPresets() { try { PR = await P.get("/api/presets"); } catch (e) {} await carregaMetodos(); }
+  async function salvaPipe() {
+    const E = MT.ed;
+    try { await P.api("/api/pipeline", JSON.stringify({nome: E.nome.trim(), descricao: E.descricao.trim(), etapas: E.etapas})); MT.msg = {ok: true, txt: t("pl.saved", {nome: E.nome})}; await recarregaPresets(); return true; }
+    catch (x) { MT.msg = {ok: false, txt: x.message}; render(true); return false; }
+  }
+  async function enfileiraPipe() {
+    if (!await salvaPipe()) return;
+    try {
+      const r = await P.api("/api/pipeline/fila", JSON.stringify({nome: MT.ed.nome.trim(), cenas: [...MT.cenas].map(k => { const s = acha(k); return [s.group, s.name]; })}));
+      const ruins = r.cenas.filter(c => !c.ok);
+      MT.msg = {ok: !ruins.length, txt: t("pl.queued", {n: r.cenas.length - ruins.length}) + ruins.map(c => `\n${c.n}: ${c.erro}`).join("")};
+      if (!ruins.length) MT.cenas.clear();
+    } catch (x) { MT.msg = {ok: false, txt: x.message}; }
+    render(true); pollFila();
+  }
+  async function pedeIA(q) {
+    if (!q.trim() || MT.iaOn) return;
+    MT.iaOn = true; render(true);
+    const atual = MT.ed.etapas.length ? `\n${t("pl.iacur")} ${JSON.stringify({nome: MT.ed.nome, etapas: MT.ed.etapas})}` : "";
+    try { MT.ia = await P.api("/api/chat", JSON.stringify({historico: [{role: "user", content: `${t("pl.iaprompt")}\n${q}${atual}`}]})); }
+    catch (x) { MT.ia = {resposta: x.message, acoes: []}; }
+    MT.iaOn = false;
+    const salvo = (MT.ia.acoes || []).filter(a => a.ok && a.tool === "save_pipeline").at(-1);
+    if (salvo) { const ia = MT.ia; await recarregaPresets(); abreEd(salvo.args.nome); MT.ia = ia; }
+    render(true);
+  }
+  function lePar(el) {  // advanced field -> value of its type; null = left as it was (invalid)
+    const tp = el.dataset.tipo, v = el.value;
+    if (tp === "bool") return el.checked;
+    if (tp === "int" || tp === "float") { const x = tp === "int" ? parseInt(v, 10) : parseFloat(v); return Number.isFinite(x) ? x : null; }
+    if (tp === "lista") return v.split("\n").map(x => x.trim()).filter(Boolean);
+    if (tp === "dict") { try { return v.trim() ? JSON.parse(v) : {}; } catch (e) { alert(t("pl.badjson")); return null; } }
+    return v;
+  }
+  document.addEventListener("input", e => {
+    if (e.target.closest("[data-mtq]")) { MT.q = e.target.value; return render(); }
+    if (MT.ed && e.target.closest("[data-ped]") && ["nome", "descricao"].includes(e.target.name)) MT.ed[e.target.name] = e.target.value;
+  });
+  document.addEventListener("change", e => {
+    const el = e.target, d = el.dataset, E = MT.ed;
+    if (!E || !el.closest("[data-ped]")) return;
+    if ("pin" in d) E.inicio = el.value;
+    else if ("np" in d) E.etapas[+d.np] = {plugin: el.value};
+    else if ("npr" in d) { E.etapas[+d.npr].preset = el.value || undefined; delete E.etapas[+d.npr].params; }
+    else if ("padd" in d) { if (!el.value) return; const m = plg(el.value); E.etapas.push({plugin: m.id, preset: Object.keys(m.presets || {})[0]}); }
+    else if ("pp" in d) { const v = lePar(el); if (v === null) return; const s = E.etapas[+d.pp]; s.params = {...s.params, [d.id]: v}; }
+    else if ("adv" in d) MT.adv = el.checked;
+    else return;
+    MT.msg = null; render(true);
+  });
 
   // ---- Knowledge
   function saber() {
@@ -479,6 +633,7 @@
     if (rota() === "agents") { try { [AG, MD] = await Promise.all([P.get("/api/agentes"), P.get("/api/modelo")]); } catch (e) {} render(); }
     if (rota() === "project" && !PR) { try { PR = await P.get("/api/presets"); } catch (e) {} render(); }
     if (rota() === "methods" && !PR) { try { PR = await P.get("/api/presets"); } catch (e) { PR = {presets: []}; } render(); }
+    if (["methods", "queue"].includes(rota()) && !MT.cat) carregaMetodos();
     if (rota() === "queue") pollFila();
   }
   addEventListener("hashchange", () => {
@@ -597,6 +752,18 @@
     if (cp) { await navigator.clipboard.writeText($(cp.dataset.copia).textContent).catch(() => {}); cp.textContent = t("a.copied"); return; }
     const pz = el.closest("[data-pausa]");
     if (pz) { try { await P.api(`/api/fila/pausa?on=${pz.dataset.pausa}`); } catch (x) { alert(x.message); } pollAgora(); return pollFila(); }
+    const mt = el.closest("[data-mt]"); if (mt) { e.preventDefault(); MT.aba = mt.dataset.mt; localStorage.setItem("sc_mt", MT.aba); return render(true); }
+    const ef = el.closest("[data-ef]"); if (ef) { MT.ef = ef.dataset.ef; return render(true); }
+    const pe = el.closest("[data-pe]"); if (pe) { abreEd(pe.dataset.pe); return render(true); }
+    if (el.closest("[data-pnovo]")) { if (!MT.cat) return; abreEd(); MT.ed = {...MT.ed, nome: "", descricao: ""}; return render(true); }
+    const ins = el.closest("[data-inst]");
+    if (ins) { const m = plg(ins.dataset.inst);
+      if (!confirm(t("pl.confirm", {nome: m.nome, lic: m.licenca, size: m.tamanho_mb ? P.mb(m.tamanho_mb * 2 ** 20) : "—"}) + (m.comercial === false ? "\n" + t("pl.noncomwarn") : ""))) return;
+      try { await P.api(`/api/plugins/instalar?id=${encodeURIComponent(m.id)}&ok=1`); } catch (x) { alert(x.message); } return carregaMetodos(); }
+    const rm = el.closest("[data-rm]"); if (rm) { MT.ed.etapas.splice(+rm.dataset.rm, 1); MT.msg = null; return render(true); }
+    const pc = el.closest("[data-pc]"); if (pc) { const k = pc.dataset.pc; MT.cenas.has(k) ? MT.cenas.delete(k) : MT.cenas.add(k); return render(true); }
+    if (el.closest("[data-psave]")) return salvaPipe();
+    if (el.closest("[data-pq]")) { if (confirm(t("pl.enqconfirm", {n: MT.cenas.size, nome: MT.ed.nome}))) enfileiraPipe(); return; }
     const mvb = el.closest("[data-mover]");
     if (mvb) { const L = [...document.querySelectorAll(".jq[data-jid]")].map(r => r.dataset.jid), k = L.indexOf(mvb.dataset.mover), d = +mvb.dataset.d;
       [L[k], L[k + d]] = [L[k + d], L[k]]; return ordena(L); }
@@ -632,6 +799,8 @@
   document.addEventListener("submit", async e => {
     const f = e.target; e.preventDefault();
     if (f.matches("[data-ask]")) return pergunta(f.q.value);
+    if (f.matches("[data-pia]")) return pedeIA(f.q.value);
+    if (f.matches("[data-mtq],[data-ped]")) return;
     if (f.matches("[data-modelo]")) return salvaModelo(f);
     if (f.matches("[data-chat]")) {
       const q = f.q.value.trim(); if (!q || CHo) return;

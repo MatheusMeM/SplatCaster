@@ -534,6 +534,20 @@ def teste_script(scene, r, p):
     save_state(r, train_status="ok", train_s=round(time.time() - t0), **res)
 
 
+def copia_db(bd, r, col):
+    """reusa_db: o mapper roda sobre as features e os pares que a cena já tem. False = falhou (state gravado)."""
+    if not col.get("reusa_db"):
+        return True
+    src = bd / "distorted" / "db.db"
+    if not src.exists():
+        save_state(r, sfm_status="fail", sfm_error="a cena não tem distorted\\db.db; rode o COLMAP dela antes")
+        return False
+    dst = sdir(r) / (col.get("pasta") or "distorted") / "db.db"
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(src, dst)
+    return True
+
+
 def teste(scene, nome):
     """Cena × preset em <cena>\\runs\\<preset>, com o mesmo layout de uma cena. O resultado da cena não é tocado."""
     p, base, bd = preset(nome), state(scene), sdir(scene)
@@ -542,20 +556,16 @@ def teste(scene, nome):
     if (d / "state.json").exists():
         raise RuntimeError(f"a rodada {nome} já existe; apague {d} para repetir")
     save_state(r, preset=nome, frames=base.get("frames"), inicio=time.strftime("%Y-%m-%d %H:%M"))
+    if p.get("etapas"):  # pipeline montado no editor: cada passo é um plugin (metodos.py)
+        import metodos
+        return metodos.roda(scene, r, p)
     if p.get("script"):
         return teste_script(scene, r, p)
     col = p.get("colmap")  # {} = COLMAP de sempre, refeito na rodada; ausente = treina sobre o da cena
     if col is not None:
-        retoma = bool(col.get("reusa_db"))  # mapper sobre as features e os pares que a cena já tem
-        if retoma:
-            src = bd / "distorted" / "db.db"
-            if not src.exists():
-                save_state(r, sfm_status="fail", sfm_error="a cena não tem distorted\\db.db; rode o COLMAP dela antes")
-                return
-            dst = d / (col.get("pasta") or "distorted") / "db.db"
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(src, dst)
-        sfm(r, retoma=retoma, pr=col)
+        if not copia_db(bd, r, col):
+            return
+        sfm(r, retoma=bool(col.get("reusa_db")), pr=col)
     else:  # preset só de LichtFeld: treina sobre o COLMAP da cena, sem copiar o dataset
         if base.get("sfm_status") != "ok" or not (bd / "dataset").exists():
             save_state(r, sfm_status="fail", sfm_error="a cena não tem COLMAP ok para treinar em cima")

@@ -1,0 +1,21 @@
+{
+ "id": "vggt", "nome": "VGGT", "etapa": "poses", "entrada": "fotos", "saida": "poses",
+ "descricao": "Poses e nuvem densa num passo só, feed-forward, com bundle adjustment. Exporta no formato COLMAP.",
+ "paper": {"titulo": "VGGT: Visual Geometry Grounded Transformer", "autores": "Wang et al.", "ano": 2025, "url": "https://arxiv.org/abs/2503.11651"},
+ "repo": "https://github.com/facebookresearch/vggt", "licenca": "Código: licença VGGT (comercial, exceto militar). Pesos VGGT-1B: CC BY-NC 4.0", "comercial": false,
+ "gpu": true, "vram_gb": 20, "tamanho_mb": 9000, "testado": false,
+ "instalar": [
+  ["git", "clone", "--depth", "1", "https://github.com/facebookresearch/vggt", "{instalado}/vggt"],
+  ["uv", "venv", "--python", "3.12", "{instalado}/env"],
+  ["uv", "pip", "install", "--python", "{instalado}/env/Scripts/python.exe", "torch", "torchvision", "--index-url", "https://download.pytorch.org/whl/cu128"],
+  ["uv", "pip", "install", "--python", "{instalado}/env/Scripts/python.exe", "-r", "{instalado}/vggt/requirements.txt", "-r", "{instalado}/vggt/requirements_demo.txt"]
+ ],
+ "passos": [
+  ["{python}", "-c", "import shutil,sys; shutil.copytree(sys.argv[1], sys.argv[2], dirs_exist_ok=True)", "{input}", "{saida}/dataset/images"],
+  ["{instalado}/env/Scripts/python.exe", "{instalado}/vggt/demo_colmap.py", "--scene_dir", "{saida}/dataset", "--use_ba"],
+  ["{python}", "-c", "import shutil,sys,pathlib; s=pathlib.Path(sys.argv[1]); t=s/'0'; t.mkdir(exist_ok=True); [shutil.move(str(f), t/f.name) for f in s.glob('*.bin')]", "{saida}/dataset/sparse"]
+ ],
+ "gpu_passos": [2],
+ "resultado": {"dataset": "dataset"},
+ "params": []
+}

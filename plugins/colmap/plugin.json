@@ -1,0 +1,19 @@
+{
+ "id": "colmap", "nome": "COLMAP", "etapa": "poses", "entrada": "fotos", "saida": "poses", "nativo": "colmap",
+ "descricao": "Poses de câmera por structure-from-motion. SIFT na CPU, matching exaustivo (fotos) ou sequencial (vídeo).",
+ "paper": {"titulo": "Structure-from-Motion Revisited", "autores": "Schönberger, Frahm", "ano": 2016, "url": "https://openaccess.thecvf.com/content_cvpr_2016/html/Schonberger_Structure-From-Motion_Revisited_CVPR_2016_paper.html"},
+ "repo": "https://github.com/colmap/colmap", "licenca": "BSD-3-Clause", "comercial": true, "gpu": false,
+ "params": [
+  {"id": "extractor", "tipo": "dict", "padrao": {}, "avancado": true, "rotulo": "feature_extractor", "ajuda": "Opções do feature_extractor, ex.: SiftExtraction.max_num_features"},
+  {"id": "matcher_flags", "tipo": "dict", "padrao": {}, "avancado": true, "rotulo": "matcher", "ajuda": "Opções do matcher, ex.: FeatureMatching.guided_matching"},
+  {"id": "mapper", "tipo": "dict", "padrao": {}, "avancado": true, "rotulo": "mapper", "ajuda": "Opções do mapper, ex.: Mapper.min_num_matches"},
+  {"id": "reusa_db", "tipo": "bool", "padrao": false, "avancado": true, "rotulo": "Reusar o db.db da cena", "ajuda": "Só o mapper, sobre as features que a cena já tem"},
+  {"id": "pasta", "tipo": "texto", "padrao": "", "avancado": true, "rotulo": "Pasta do banco", "ajuda": "Vazio = distorted"}
+ ],
+ "presets": {
+  "sift": {},
+  "sift_forte": {"extractor": {"SiftExtraction.estimate_affine_shape": 1, "SiftExtraction.domain_size_pooling": 1, "SiftExtraction.max_num_features": 16384}, "matcher_flags": {"FeatureMatching.guided_matching": 1}},
+  "mapper_relax": {"reusa_db": true, "mapper": {"Mapper.init_min_num_inliers": 50, "Mapper.init_min_tri_angle": 6, "Mapper.abs_pose_min_num_inliers": 15, "Mapper.min_num_matches": 10}},
+  "aliked_lightglue": {"pasta": "distorted_aliked", "extractor": {"FeatureExtraction.type": "ALIKED_N16ROT", "FeatureExtraction.use_gpu": 1}, "matcher_flags": {"FeatureMatching.type": "ALIKED_LIGHTGLUE", "FeatureMatching.use_gpu": 1}, "mapper": {"Mapper.init_min_num_inliers": 50, "Mapper.init_min_tri_angle": 6, "Mapper.abs_pose_min_num_inliers": 15, "Mapper.min_num_matches": 10}}
+ }
+}

@@ -1,0 +1,23 @@
+{
+ "id": "lichtfeld", "nome": "LichtFeld Studio", "etapa": "treino", "entrada": "poses", "saida": "splat", "nativo": "lichtfeld",
+ "descricao": "Treino de Gaussian splat sobre as poses do COLMAP. Estratégias padrão, MCMC e MRNF.",
+ "paper": {"titulo": "3D Gaussian Splatting for Real-Time Radiance Field Rendering", "autores": "Kerbl et al.", "ano": 2023, "url": "https://arxiv.org/abs/2308.04079"},
+ "repo": "https://github.com/MrNeRF/LichtFeld-Studio", "licenca": "GPL-3.0", "comercial": true, "gpu": true, "vram_gb": 6,
+ "params": [
+  {"id": "iters", "tipo": "int", "padrao": 7000, "min": 100, "max": 200000, "rotulo": "Iterações"},
+  {"id": "estrategia", "tipo": "enum", "padrao": "", "opcoes": ["", "mcmc", "mrnf"], "rotulo": "Estratégia", "ajuda": "Vazio = padrão do LichtFeld"},
+  {"id": "max_cap", "tipo": "int", "padrao": 0, "min": 0, "max": 20000000, "avancado": true, "rotulo": "Teto de gaussianas", "ajuda": "0 = sem teto"},
+  {"id": "depth", "tipo": "bool", "padrao": false, "avancado": true, "rotulo": "Profundidade MoGe-2"},
+  {"id": "mip", "tipo": "bool", "padrao": false, "avancado": true, "rotulo": "Mip"},
+  {"id": "normal", "tipo": "bool", "padrao": false, "avancado": true, "rotulo": "Perda de normais"},
+  {"id": "ppisp", "tipo": "bool", "padrao": false, "avancado": true, "rotulo": "PPISP (cor por foto)"},
+  {"id": "flags", "tipo": "lista", "padrao": [], "avancado": true, "rotulo": "Flags extras", "ajuda": "Uma por linha, vão no fim da linha de comando"}
+ ],
+ "presets": {
+  "7k": {},
+  "30k_depth": {"iters": 30000, "depth": true, "mip": true},
+  "mcmc_cap": {"estrategia": "mcmc", "max_cap": 1500000},
+  "e15_7k": {"estrategia": "mrnf", "max_cap": 1000000, "normal": true, "ppisp": true},
+  "e15_30k": {"iters": 30000, "estrategia": "mrnf", "max_cap": 1000000, "normal": true, "ppisp": true}
+ }
+}
