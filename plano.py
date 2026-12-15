@@ -8,6 +8,7 @@ from pathlib import Path
 
 import markdown
 
+import plataforma as SO
 from splat_runner import CFG, ROOT
 PROJ = Path(CFG.get("estudos") or ROOT / "_estudos")  # config "estudos"
 NW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -140,7 +141,7 @@ def doc_html(rel):
     return dict(p=rel, html=markdown.markdown(f.read_text(encoding="utf8"), extensions=["tables", "fenced_code", "sane_lists"]))
 
 
-PS = ("Get-CimInstance Win32_Process | Where-Object { $_.Name -match '^(colmap|lichtfeld-studio|wsl|wslhost|ffmpeg|python)\\.exe$' } | "
+PS = ("Get-CimInstance Win32_Process | Where-Object { $_.Name -match '^(colmap|brush_app|lichtfeld-studio|wsl|wslhost|ffmpeg|python)\\.exe$' } | "
       "ForEach-Object { \"$($_.ProcessId)`t$($_.Name)`t$($_.CreationDate.ToString('s'))`t$($_.CommandLine)\" }")
 _ag = [0.0, None]
 
@@ -149,8 +150,11 @@ def agora():  # ponytail: cache de 8 s; PowerShell + nvidia-smi custam ~1,5 s
     if time.time() - _ag[0] < 8:
         return _ag[1]
     procs = []
-    r = subprocess.run(["powershell", "-NoProfile", "-Command", PS], capture_output=True, text=True, errors="replace", creationflags=NW)
-    for l in r.stdout.splitlines():
+    if SO.WIN:
+        r = subprocess.run(["powershell", "-NoProfile", "-Command", PS], capture_output=True, text=True, errors="replace", creationflags=NW).stdout
+    else:
+        r = "\n".join(f"{p['pid']}\t{p['nome']}\t{p['desde']}\t{p['cmd']}" for p in SO.processos())
+    for l in r.splitlines():
         p = l.split("\t", 3)
         if len(p) < 4 or not p[0].isdigit():
             continue

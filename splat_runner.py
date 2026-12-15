@@ -20,13 +20,17 @@ CFG = dict(root=str(_BASE / "data"), colmap="colmap", lfs="LichtFeld-Studio",
 _local = Path(os.environ.get("SPLATCASTER_CONFIG") or Path(__file__).resolve().parent / "splatcaster.json")
 if _local.exists():
     CFG.update(json.loads(_local.read_text(encoding="utf8")))
-os.environ["PATH"] = os.pathsep.join(CFG["path_extra"] + [os.environ["PATH"]])
+import plataforma as SO
+
+ROOT = Path(CFG["root"])
+# COLMAP e ffmpeg que o próprio SplatCaster instala (plugins/colmap) entram no fim do PATH: o que a máquina já tem vale primeiro
+COLMAP_ENV = ROOT / "plugins" / "colmap" / "env" / ("Library/bin" if SO.WIN else "bin")
+os.environ["PATH"] = os.pathsep.join(CFG["path_extra"] + [os.environ["PATH"], str(COLMAP_ENV)])
 from PIL import Image, ImageOps
 import pillow_heif
 
 pillow_heif.register_heif_opener()
 
-ROOT = Path(CFG["root"])
 COLMAP = CFG["colmap"]
 LFS = Path(CFG["lfs"])
 REPOS = Path(CFG["repos"])
@@ -116,7 +120,7 @@ def save_state(scene, **kv):
     return st
 
 
-NW = subprocess.CREATE_NO_WINDOW  # runner desacoplado do painel não tem console: sem isso cada colmap.exe abriria uma janela
+NW = SO.NW
 
 
 def run(cmd, log, timeout=None, cwd=None):
@@ -368,14 +372,26 @@ def gpu_lock():
     return ROOT / ".gpu_lock"
 
 
+def brush():
+    """Motor de treino que o SplatCaster instala sozinho (plugins/brush): Windows e macOS, sem CUDA."""
+    return ROOT / "plugins" / "brush" / f"brush_app{SO.EXE}"
+
+
+def le_psnr(txt):
+    """Último PSNR do log ou do relatório do treino."""
+    m = re.findall(r"^PSNR:\s+([\d.]+)", txt, re.M) or re.findall(r"PSNR[^\d]{0,5}([\d.]+)", txt)
+    return float(m[-1]) if m else None
+
+
 def train(scene, pr=None):
     """pr = parte "lfs" de um preset ({"iters", "flags"}); None = preset padrão do painel (ou 7000 iterações)."""
     d = sdir(scene)
     st = state(scene)
     if st.get("sfm_status") != "ok" or st.get("train_status") in ("ok", "fail"):
         return
-    if not LFS.exists():
-        print("  LichtFeld ainda não compilado:", LFS)
+    if not (LFS.exists() or brush().exists()):
+        print("  nenhum motor de treino instalado")
+        save_state(scene, train_error="nenhum motor de treino instalado: instale o Brush em Métodos")
         return
     if pr is None:
         pr = (padrao() or {}).get("lfs") or {}
@@ -392,20 +408,24 @@ def train(scene, pr=None):
         print("  GPU travada por outro treino:", gpu_lock())
         return
     try:
-        rc = run([LFS, "--headless", "-d", scene.get("dataset") or d / "dataset", "-o", out, "-i", iters, "--eval",
-                  "--export", "ply", "--max-width", MAX_PX, "--log-file", d / "lfs_internal.log"] + list(pr.get("flags") or []),
-                 log, timeout=int(2 * 3600 * max(1, iters / ITERS)))
+        if not LFS.exists():  # máquina sem LichtFeld (Mac, GPU sem CUDA): mesma entrada e saída, sem as flags do LichtFeld
+            if pr.get("flags"):
+                print("  sem LichtFeld: o Brush treina sem estas opções da receita:", " ".join(map(str, pr["flags"])))
+            lim = int(6 * 3600 * max(1, iters / ITERS))
+            rc = run([brush(), scene.get("dataset") or d / "dataset", "--total-steps", iters, "--max-resolution", MAX_PX, "--eval-split-every", 8,
+                      "--export-path", out, "--export-name", "splat.ply", "--export-every", iters], log, timeout=lim)
+        else:
+            rc = run([LFS, "--headless", "-d", scene.get("dataset") or d / "dataset", "-o", out, "-i", iters, "--eval",
+                      "--export", "ply", "--max-width", MAX_PX, "--log-file", d / "lfs_internal.log"] + list(pr.get("flags") or []),
+                     log, timeout=int(2 * 3600 * max(1, iters / ITERS)))
     finally:
         gpu_lock().rmdir()
     plys = sorted(out.rglob("*.ply"), key=lambda p: p.stat().st_mtime)
-    psnr = None
     txt = log.read_text(encoding="utf8", errors="replace") + (d / "lfs_internal.log").read_text(encoding="utf8", errors="replace") \
         if (d / "lfs_internal.log").exists() else log.read_text(encoding="utf8", errors="replace")
     rep = next(out.rglob("metrics_report.txt"), None)  # LFS grava "PSNR:  x" (final) aqui
     txt = rep.read_text(encoding="utf8", errors="replace") if rep else txt
-    m = re.findall(r"^PSNR:\s+([\d.]+)", txt, re.M) or re.findall(r"PSNR[^\d]{0,5}([\d.]+)", txt)
-    if m:
-        psnr = float(m[-1])
+    psnr = le_psnr(txt)
     ok = rc == 0 and plys
     save_state(scene, train_status="ok" if ok else "fail", train_s=int(time.time() - t0), psnr=psnr,
                ply=str(plys[-1]) if plys else None, ply_mb=round(plys[-1].stat().st_size / 2**20, 1) if plys else None,
@@ -454,18 +474,6 @@ def lichtfeld(scene):
     train(scene)
 
 
-def vivo(pid):
-    import ctypes
-    k = ctypes.windll.kernel32
-    h = k.OpenProcess(0x1000, False, int(pid))  # PROCESS_QUERY_LIMITED_INFORMATION
-    if not h:
-        return False
-    code = ctypes.c_ulong()
-    k.GetExitCodeProcess(h, ctypes.byref(code))
-    k.CloseHandle(h)
-    return code.value == 259  # STILL_ACTIVE
-
-
 def espera_gpu(d):
     """Uma GPU de 8 GB, um treino por vez. train.log criado = o painel não começa outro LichtFeld; aqui espera o que já roda."""
     (d / "train.log").touch()
@@ -474,7 +482,7 @@ def espera_gpu(d):
             fila = json.loads((ROOT / "fila.json").read_text(encoding="utf8"))
         except (OSError, ValueError):
             fila = []
-        if not any(j["etapa"] == "lichtfeld" and j["status"] == "rodando" and vivo(j.get("pid") or 0) for j in fila):
+        if not any(j["etapa"] == "lichtfeld" and j["status"] == "rodando" and SO.vivo(j.get("pid")) for j in fila):
             return
         time.sleep(10)
 
@@ -653,8 +661,8 @@ figure{{margin:10px 0 0}} figure img{{max-width:100%;border-radius:4px}} figcapt
 
 if __name__ == "__main__":
     # python splat_runner.py <etapa> [--grupo <grupo>] [cena ...]
-    import ctypes  # BELOW_NORMAL: colmap/LFS filhos herdam e o build do LichtFeld tem preferência na CPU
-    ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x4000)
+    SO.prioridade_baixa()  # colmap/LFS filhos herdam e o build do LichtFeld tem preferência na CPU
+    os.environ.setdefault("RUST_LOG", "info")  # o Brush só escreve PSNR e iteração no log com isto
     args = sys.argv[1:]
     stage = args.pop(0) if args else "all"
     group = "lote"

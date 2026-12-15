@@ -1,9 +1,9 @@
 # SplatCaster
 
-A local web control panel for Gaussian Splatting on one Windows machine with one GPU.
-Drop photos or a video, and SplatCaster queues camera poses (COLMAP) and training (LichtFeld Studio), shows progress, and opens the result in a browser viewer.
+A local app for Gaussian Splatting on one computer with one GPU, for Windows and macOS (Apple Silicon).
+Drop photos or a video, and SplatCaster queues camera poses (COLMAP) and training (LichtFeld Studio or Brush), shows progress, and opens the result in its viewer.
 
-The server listens only on `127.0.0.1:8765`. There are no accounts and no cloud services.
+The server listens only on `127.0.0.1`. There are no accounts and no cloud services.
 
 ## What it does
 
@@ -16,16 +16,37 @@ The server listens only on `127.0.0.1:8765`. There are no accounts and no cloud 
 
 The server enforces three rules: one GPU job at a time, COLMAP SIFT runs on the CPU, and training waits for the poses of the same project.
 
-## Requirements
+## Install the app
 
-- Windows 10 or 11, NVIDIA GPU.
-- Python 3.12 or later with `pillow`, `pillow-heif`, `numpy`, `scipy`, `markdown` and, for the tray app, `pystray`.
-- [COLMAP](https://github.com/colmap/colmap) (poses).
-- [LichtFeld Studio](https://github.com/MrNeRF/LichtFeld-Studio) (training).
-- A browser. The viewer loads three.js and GaussianSplats3D from jsDelivr. The interface loads Inter, Hanken Grotesk and JetBrains Mono from Google Fonts.
+The installer (`.exe` for Windows, `.dmg` for macOS) contains the window, its own Python and the server. Nothing else has to be installed first.
+On the first run, one screen shows what is missing, with license and size, and one button downloads it from the official sources:
+
+- COLMAP (BSD-3-Clause) and ffmpeg (LGPL), from conda-forge.
+- Brush (Apache-2.0), a trainer that needs no CUDA. With LichtFeld Studio configured, LichtFeld is used instead.
+
+Scenes, engines and the configuration stay in `~/SplatCaster`. Updating or removing the app does not touch them. Closing the window keeps the app in the tray. **Quit** stops the server; a job that is running goes on.
+If you already use SplatCaster from this repository, quit it and pick **Use an existing configuration** in the tray menu. Two servers cannot use the same data folder.
+
+### Build the installer
 
 ```powershell
-python -m pip install pillow pillow-heif numpy scipy markdown pystray
+cd app
+npm install
+npm run instalador
+```
+
+`prepara.mjs` downloads the portable Python and micromamba for the current system and checks their SHA-256. The result is in `app/dist`. Each system builds its own installer; `.github/workflows/instaladores.yml` builds both. `npm start` opens the app from the repository with the Python on `PATH`.
+
+## Requirements to run from the repository
+
+- Windows 10 or 11, or macOS on Apple Silicon. LichtFeld Studio needs Windows and an NVIDIA GPU.
+- Python 3.12 or later with `pillow`, `pillow-heif`, `numpy`, `scipy`, `markdown` and, for the tray app, `pystray`.
+- [COLMAP](https://github.com/colmap/colmap) (poses).
+- [LichtFeld Studio](https://github.com/MrNeRF/LichtFeld-Studio) or [Brush](https://github.com/ArthurBrussee/brush) (training). COLMAP and Brush can also be installed from **Methods**; COLMAP then needs `micromamba` on `PATH`.
+- A browser. three.js, GaussianSplats3D and the fonts are in `web/vendor`, with their licenses.
+
+```powershell
+python -m pip install -r requirements.txt pystray
 ```
 
 ## Setup
@@ -67,6 +88,8 @@ python -m pip install pillow pillow-heif numpy scipy markdown pystray
 |---|---|
 | `dashboard.py` | HTTP server, JSON API, queue loop |
 | `splat_runner.py` | Config, catalog, scene state, COLMAP and LichtFeld stages |
+| `plataforma.py` | What differs between Windows and macOS: processes, priority, lock, reveal file |
+| `app/` | Desktop app (Electron): window, tray, server start, installer config |
 | `plano.py` | Study plans (`estado.md`), documents, processes and GPU |
 | `saber.py` | Lessons, papers (arXiv) and Ask |
 | `mcp_server.py` | MCP endpoint for agents |
@@ -138,6 +161,7 @@ Work in progress. There are still bugs to fix. Not yet verified end to end:
 - An Any4D or 4DGS job started from the panel and followed to its end (both were run from the command line).
 - The chat with a real model from OpenAI, Google or Anthropic (tested only with a fake server and fake keys).
 - A second machine: the app has run on one PC only.
+- macOS: the code and the build are written, but nothing has run on a Mac.
 
 ## Not built yet
 

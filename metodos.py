@@ -5,7 +5,9 @@ Comandos ficam só no plugin.json em disco; o preset (que o painel grava pela re
   python metodos.py   lista o catálogo e valida os manifestos
 """
 import json
+import os
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -69,6 +71,8 @@ def pasta(pid):
 def instalado(m):
     if m.get("nativo") == "lichtfeld":
         return R.LFS.exists()
+    if m.get("nativo") == "colmap":
+        return bool(shutil.which(R.COLMAP) and shutil.which("ffmpeg"))  # da máquina ou o que o painel instalou (R.COLMAP_ENV está no PATH)
     if m.get("nativo"):
         return True
     if m.get("maquina"):
@@ -137,7 +141,8 @@ def valida_pipeline(etapas, P=None):
 def faltando(p, P=None):
     """Plugins do pipeline que não estão instalados nesta máquina."""
     P = P or plugins()
-    return [s["plugin"] for s in p.get("etapas") or [] if not P.get(s["plugin"], {}).get("instalado")]
+    tem = {i for i, m in P.items() if m.get("instalado")} | ({"lichtfeld"} if R.brush().exists() else set())  # sem LichtFeld, R.train usa o Brush
+    return [s["plugin"] for s in p.get("etapas") or [] if s["plugin"] not in tem]
 
 
 def colmap_de(p):
@@ -198,7 +203,7 @@ def publico(P=None):
     """Catálogo para a tela: sem comandos (passos, instalar), com estado da instalação."""
     P = P or plugins()
     tira = ("passos", "instalar", "dir")
-    return [dict({k: v for k, v in m.items() if k not in tira}, status=_instalando.get(m["id"]) or ("instalado" if m["instalado"] else "disponivel"))
+    return [dict({k: v for k, v in m.items() if k not in tira}, instalavel=bool(m.get("instalar")), status=_instalando.get(m["id"]) or ("instalado" if m["instalado"] else "disponivel"))
             for m in P.values()]
 
 
@@ -220,7 +225,8 @@ def _txt(v):
 
 
 def base_sub(m):
-    return dict(python=sys.executable, plugin=m["dir"], instalado=str(pasta(m["id"])))
+    return dict(python=sys.executable, plugin=m["dir"], instalado=str(pasta(m["id"])), exe=R.SO.EXE,
+                micromamba=os.environ.get("SPLATCASTER_MICROMAMBA") or "micromamba")  # o app instalado traz o dele
 
 
 def instalar(pid, confirmado=False):
@@ -249,6 +255,8 @@ def _instala(m):
             rc = R.run(argv(passo, base_sub(m)), log, timeout=3 * 3600, cwd=d)
             if rc:
                 raise RuntimeError(f"passo {k} saiu com código {rc}; veja {log}")
+        if m.get("nativo") and not instalado(m):
+            raise RuntimeError(f"instalou, mas o programa não apareceu; veja {log}")
         (d / "instalado.json").write_text(json.dumps(dict(id=m["id"], quando=time.strftime("%Y-%m-%d %H:%M"))), encoding="utf8")
         _instalando.pop(m["id"], None)
     except Exception as e:
@@ -284,6 +292,8 @@ def roda(scene, r, p):
             R.train(r, pr=compila_lfs(v))
             atual = R.state(r).get("ply")
         else:
+            if m["etapa"] == "treino" and v.get("iters"):
+                R.save_state(r, iters=v["iters"])  # o painel lê daqui a fração do progresso
             res = _passos(m, v, r, dict(input=bd / "input", dataset=ds or bd / "dataset", saida=d, entrada=atual or ""), k)
             if res is None:
                 return
@@ -291,6 +301,9 @@ def roda(scene, r, p):
                 ds = Path(res["dataset"])
                 R.save_state(r, sfm_status="ok", dataset=str(ds))
             elif m["etapa"] == "treino":
+                if res.get("ply"):
+                    log = d / "train.log"
+                    res.update(ply_mb=round(Path(res["ply"]).stat().st_size / 2**20, 1), psnr=R.le_psnr(log.read_text(encoding="utf8", errors="replace")) if log.exists() else None)
                 R.save_state(r, train_status="ok", **res)
                 atual = res.get("ply")
             else:

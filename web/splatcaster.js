@@ -89,7 +89,7 @@
   };
   const guarda = () => { for (const k of ["f", "tag", "view", "ord"]) localStorage.setItem("sc_" + k, V[k]); };
   const sel = new Set();
-  const rota = () => { const r = location.hash.slice(1).split("?")[0]; return [...ROTAS.map(x => x[0]), "settings", "project"].includes(r) ? r : "projects"; };
+  const rota = () => { const r = location.hash.slice(1).split("?")[0]; return [...ROTAS.map(x => x[0]), "settings", "project", "setup"].includes(r) ? r : "projects"; };
 
   // ---- frame
   function moldura() {
@@ -248,7 +248,7 @@
   }
   function arruma(E) {  // Entrada → [Poses] → Treino → Acabamento*: no click can leave a chain that does not run. Returns the finishing steps it dropped.
     const L = E.etapas, k = L.findIndex(s => plg(s.plugin)?.etapa === "treino");
-    const tr = L[k] || passo((plg("lichtfeld") || porEtapa("treino")[0])?.id);
+    const tr = L[k] || passo((plg("brush")?.status === "instalado" && plg("lichtfeld")?.status !== "instalado" ? plg("brush") : plg("lichtfeld") || porEtapa("treino")[0])?.id);
     if (k > 0 && plg(L[k - 1].plugin)?.etapa === "poses") E.mem = L[k - 1];  // remembered while the Poses node is hidden
     E.mem = E.mem || passo((plg("colmap") || porEtapa("poses")[0])?.id);
     const mt = plg(tr.plugin), fora = [];
@@ -266,8 +266,20 @@
     if (m.status === "instalando") return `<span class="pill ex"><span class="dot r"></span>${t("pl.installing")}</span>`;
     if (m.status.startsWith("erro")) return `<button class="b sm" data-inst="${esc(m.id)}" title="${esc(m.status)}">${t("pl.retry")}</button>`;
     if (m.maquina) return `<span class="pill no" title="${esc(t("pl.machinehint"))}">${t("m.noscript")}</span>`;
-    if (m.nativo) return `<span class="pill no">${t("m.notbuilt")}</span>`;
+    if (m.nativo && !m.instalavel) return `<span class="pill no">${t("m.notbuilt")}</span>`;
     return `<button class="b sm p" data-inst="${esc(m.id)}">${t("pl.install")}</button>`;
+  }
+  // ---- First run: what is missing to process a scene, with license and size, in one button
+  const faltaMotor = () => [S?.build?.colmap === false && "colmap", S?.build?.motor === false && "brush"].filter(Boolean);
+  function primeiro() {
+    if (!S || !MT.cat) return `<div class="vazio">${t("loading")}</div>`;
+    if (MT.cat.erro) return `<div class="vazio">${esc(MT.cat.erro)} <button class="b sm" data-mretry>${t("pl.reload")}</button></div>`;
+    const f = faltaMotor(), L = f.map(plg).filter(Boolean), baixando = L.some(m => m.status === "instalando");
+    if (!f.length) return `<div class="setup"><h1>${t("su.ready")}</h1><p>${t("su.readytxt")}</p><div><button class="b p" data-novo>${t("new_project")}</button></div></div>`;
+    return `<div class="setup"><h1>${t("su.title")}</h1><p>${t("su.txt")}</p>
+      ${L.map(m => `<div class="card"><div class="kv"><b>${t("su." + m.id)}</b>${m.status === "disponivel" ? `<span class="pill">≈ ${P.mb(m.tamanho_mb * 2 ** 20)}</span>` : botaoPlugin(m)}</div>
+        <div class="sub">${t("su." + m.id + "txt")}</div><div class="sub">${t("pl.license")}: ${link(m.repo, esc(m.licenca))}</div>${m.status.startsWith("erro") ? `<div class="warn">${esc(m.status)}</div>` : ""}</div>`).join("")}
+      <div class="kv"><button class="b p" data-suall${baixando ? " disabled" : ""}>${t(baixando ? "su.wait" : "su.go")}</button><a class="b g" href="#projects">${t("su.later")}</a></div></div>`;
   }
   function pipes() {
     const L = PR.presets || [];
@@ -331,7 +343,7 @@
     const add = `<i class="seta" aria-hidden="true"></i><div class="nd add"><div class="nh"><span class="lbl">${t("pl.st.acabamento")}</span></div>${acs.length
       ? `<select class="inp" data-padd aria-label="${esc(t("pl.addfinish"))}"><option value="">+ ${t("pl.addfinish")}</option>${acs.map(x => opt(x)).join("")}</select>`
       : `<div class="sub">${t("pl.nofinish", {tipo: t("pl.t." + (fim || "splat"))})}</div>`}</div>`;
-    const falta = E.etapas.map(s => plg(s.plugin)).filter(m => m?.status !== "instalado").map(m => m?.nome || "?");
+    const falta = E.etapas.map(s => plg(s.plugin)).filter(m => m?.status !== "instalado" && !(m?.id === "lichtfeld" && plg("brush")?.status === "instalado")).map(m => m?.nome || "?");
     const porque = falta.length ? t("pl.needinstall", {l: falta.join(", ")}) : !MT.cenas.size ? t("pl.needscene") : "";
     const ps = (PR?.presets || []).filter(p => MT.cat.cadeias?.[p.nome]), cs = cenas().filter(s => s.frames >= 3);
     return `<form data-ped class="ped">
@@ -630,7 +642,7 @@
   }
 
   // ---- render
-  const TELA = {projects: projetos, queue: fila, methods: metodos, knowledge: saber, agents: agentes, settings: ajustes, project: projeto1};
+  const TELA = {projects: projetos, queue: fila, methods: metodos, knowledge: saber, agents: agentes, settings: ajustes, project: projeto1, setup: primeiro};
   let sig = "";
   const campo = e => Object.keys(e.form.dataset)[0] + "." + e.name;
   document.addEventListener("change", e => { const o = e.target.matches?.("[data-modelo] [name=prov]") && e.target.selectedOptions[0]; if (o) e.target.form.url.value = o.dataset.url; });
@@ -653,6 +665,7 @@
 
   async function pollState() {
     try { [S, TG] = await Promise.all([P.get("/api/state"), P.get("/api/tags")]); } catch (e) {}
+    if (!location.hash && faltaMotor().length) location.hash = "setup";  // only when the app opens without a page: "later" goes to #projects and stays there
     render();
   }
   async function pollAgora() { try { A = await P.get("/api/agora"); } catch (e) { A = null; } status(); }
@@ -670,7 +683,7 @@
     if (rota() === "agents") { try { [AG, MD] = await Promise.all([P.get("/api/agentes"), P.get("/api/modelo")]); } catch (e) {} render(); }
     if (rota() === "project" && !PR) { try { PR = await P.get("/api/presets"); } catch (e) {} render(); }
     if (rota() === "methods" && !PR) { try { PR = await P.get("/api/presets"); } catch (e) { PR = {presets: []}; } render(); }
-    if (["methods", "queue", "project"].includes(rota()) && !MT.cat) carregaMetodos();
+    if (["methods", "queue", "project", "setup"].includes(rota()) && !MT.cat) carregaMetodos();
     if (rota() === "queue") pollFila();
   }
   addEventListener("hashchange", () => {
@@ -802,6 +815,9 @@
     const pe = el.closest("[data-pe]"); if (pe) { abreEd(pe.dataset.pe); return render(true); }
     if (el.closest("[data-pnovo]")) { if (!MT.cat || MT.cat.erro) return; abreEd(); return render(true); }
     if (el.closest("[data-mretry]")) { MT.cat = null; render(true); return carregaMetodos(); }
+    if (el.closest("[data-suall]")) {  // license and size are on this screen: no second confirmation
+      for (const id of faltaMotor()) try { await P.api(`/api/plugins/instalar?id=${id}&ok=1`); } catch (x) { alert(x.message); }
+      return carregaMetodos(); }
     const ins = el.closest("[data-inst]");
     if (ins) { const m = plg(ins.dataset.inst);
       if (!confirm(t("pl.confirm", {nome: m.nome, lic: m.licenca, size: m.tamanho_mb ? P.mb(m.tamanho_mb * 2 ** 20) : "—"}) + (m.comercial === false ? "\n" + t("pl.noncomwarn") : ""))) return;

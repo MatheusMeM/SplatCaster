@@ -2,7 +2,10 @@
  "id": "colmap", "nome": "COLMAP", "etapa": "poses", "entrada": "fotos", "saida": "poses", "nativo": "colmap",
  "descricao": "Poses de câmera por structure-from-motion. SIFT na CPU, matching exaustivo (fotos) ou sequencial (vídeo).",
  "paper": {"titulo": "Structure-from-Motion Revisited", "autores": "Schönberger, Frahm", "ano": 2016, "url": "https://openaccess.thecvf.com/content_cvpr_2016/html/Schonberger_Structure-From-Motion_Revisited_CVPR_2016_paper.html"},
- "repo": "https://github.com/colmap/colmap", "licenca": "BSD-3-Clause", "comercial": true, "gpu": false,
+ "repo": "https://github.com/colmap/colmap", "licenca": "BSD-3-Clause", "comercial": true, "gpu": false, "tamanho_mb": 700,
+ "instalar": [
+  ["{micromamba}", "create", "-y", "--no-rc", "-r", "{instalado}/mamba", "-p", "{instalado}/env", "--override-channels", "-c", "conda-forge", "colmap=4.2.1=cpu_lgpl*", "ffmpeg=*=lgpl*"]
+ ],
  "params": [
   {"id": "extractor", "tipo": "dict", "padrao": {}, "avancado": true, "rotulo": "feature_extractor", "ajuda": "Opções do feature_extractor, ex.: SiftExtraction.max_num_features"},
   {"id": "matcher_flags", "tipo": "dict", "padrao": {}, "avancado": true, "rotulo": "matcher", "ajuda": "Opções do matcher, ex.: FeatureMatching.guided_matching"},

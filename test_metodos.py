@@ -1,7 +1,7 @@
 """Testes dos plugins de método e dos pipelines, assert puro. Tudo em pasta temporária; só instala o plugin de exemplo (numpy).
   python test_metodos.py
 """
-import json, shutil, sys, tempfile
+import hashlib, json, platform, shutil, sys, tempfile, zipfile
 from pathlib import Path
 
 import numpy as np
@@ -125,6 +125,45 @@ try:
     ply(TMP / "a.ply", [-5, 0, 5, -1])  # sigmoide: .007, .5, .99, .27
     assert __import__("runpy").run_path(str(M.CATALOGO / "ply_limpa" / "limpa.py"))["limpa"](TMP / "a.ply", TMP / "b.ply", .2) == (4, 3)
     assert n_vertices(TMP / "b.ply") == 3
+
+    # Brush: o instalador confere o sha256 e só deixa executável e licença; sem LichtFeld, o treino padrão roda nele
+    sys.path.insert(0, str(Path(M.CATALOGO) / "brush"))
+    import instala
+    with zipfile.ZipFile(TMP / "b.zip", "w") as z:
+        z.writestr("pac/brush_app" + R.SO.EXE, "exe")
+        z.writestr("pac/LICENSE", "lic")
+        z.writestr("pac/lixo.txt", "x")
+    sha, maq = hashlib.sha256((TMP / "b.zip").read_bytes()).hexdigest(), (platform.system(), platform.machine())
+    try:
+        instala.instala(M.pasta("brush"), TMP.as_uri() + "/", {maq: ("b.zip", "0" * 64)})
+        raise AssertionError("aceitou sha256 errado")
+    except SystemExit as e:
+        assert "sha256" in str(e) and not R.brush().exists()
+    assert D.build_json()["motor"] and "lichtfeld" not in M.faltando(dict(etapas=[dict(plugin="lichtfeld")]))
+    R.LFS.unlink()
+    assert not D.build_json()["motor"] and M.faltando(dict(etapas=[dict(plugin="lichtfeld")])) == ["lichtfeld"]
+    instala.instala(M.pasta("brush"), TMP.as_uri() + "/", {maq: ("b.zip", sha)})
+    assert sorted(p.name for p in M.pasta("brush").iterdir()) == ["LICENSE", "brush_app" + R.SO.EXE]
+    assert D.build_json()["motor"] and M.faltando(dict(etapas=[dict(plugin="lichtfeld")])) == []
+    visto, run0 = [], R.run
+
+    def brush_falso(cmd, log, **k):
+        visto.append(list(map(str, cmd)))
+        out = Path(cmd[cmd.index("--export-path") + 1])
+        out.mkdir(parents=True, exist_ok=True)
+        ply(out / cmd[cmd.index("--export-name") + 1], [0, 1])
+        Path(log).write_text("[INFO] Refine iter 600, 10 splats.\n[INFO] Eval iter 700: PSNR 24.5, ssim 0.81\n", encoding="utf8")
+        return 0
+    R.run = brush_falso
+    sb = dict(SC2, name="cena_b")
+    (TMP / "cena_b" / "dataset").mkdir(parents=True)
+    R.save_state(sb, sfm_status="ok")
+    R.train(sb, pr=dict(iters=700, flags=["--use-depth-loss"]))
+    R.run = run0
+    st = R.state(sb)
+    assert st["train_status"] == "ok" and st["psnr"] == 24.5 and st["ply"].endswith("splat.ply"), st
+    assert visto[0][0] == str(R.brush()) and "700" in visto[0] and "--use-depth-loss" not in visto[0]
+    R.LFS.write_bytes(b"")
 
     # pipeline rodando: LichtFeld falso escreve um PLY, a limpeza de verdade roda depois
     def treino_falso(r, pr=None):

@@ -1,7 +1,7 @@
 """Dashboard local: estado do COLMAP/treino de todas as cenas + visualizador 3D.
 http://127.0.0.1:8765  (só localhost)
 """
-import io, json, math, re, shutil, subprocess, sys, tempfile, threading, time, unicodedata
+import io, json, math, os, re, shutil, subprocess, sys, tempfile, threading, time, unicodedata
 from concurrent.futures import ThreadPoolExecutor
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from pathlib import Path
@@ -18,7 +18,7 @@ import metodos as M  # plugins de método e pipelines
 import modelo  # o modelo de IA do próprio usuário
 
 HERE = Path(__file__).parent
-PORT = 8765
+PORT = int(os.environ.get("SPLATCASTER_PORT") or 8765)  # o app instalado usa outra: convive com o painel aberto do repositório
 SPLAT_REPAIR = Path(R.CFG["splat_repair"])
 
 
@@ -306,7 +306,7 @@ def dataset(d):
 def build_json():
     log = max(R.REPOS.glob("build*.log"), key=lambda p: p.stat().st_mtime, default=R.REPOS / "build.log")
     tail = log.read_text(encoding="utf8", errors="replace").strip().splitlines()[-1:] if log.exists() else []
-    return dict(exe=R.LFS.exists(), tail=tail[0][-200:] if tail else "")
+    return dict(exe=R.LFS.exists(), motor=R.LFS.exists() or R.brush().exists(), colmap=bool(shutil.which(R.COLMAP) and shutil.which("ffmpeg")), tail=tail[0][-200:] if tail else "")
 
 
 def scene(group, name):
@@ -790,25 +790,14 @@ def enfileirar(group, name, etapa, preset=None, refaz=False):
     return dict(ok=True)
 
 
-PS = ("Get-CimInstance Win32_Process -Filter \"Name='python.exe' or Name='LichtFeld-Studio.exe' or Name='bash.exe'\" | "
-      "ForEach-Object { \"$($_.ProcessId)`t$($_.ParentProcessId)`t$($_.Name)`t$($_.CommandLine)\" }")
-
-
 _proc_cache = [0.0, []]
 
 
 def processos():  # ponytail: PowerShell leva ~1 s; fila e controle dividem uma leitura a cada 4 s
     if time.time() - _proc_cache[0] < 4:
         return _proc_cache[1]
-    r = subprocess.run(["powershell", "-NoProfile", "-Command", PS], capture_output=True, text=True, errors="replace",
-                       creationflags=subprocess.CREATE_NO_WINDOW)
-    out = []
-    for l in r.stdout.splitlines():
-        p = l.split("\t", 3)
-        if len(p) >= 3 and p[0].isdigit():
-            out.append(dict(pid=int(p[0]), ppid=int(p[1]) if p[1].isdigit() else 0, nome=p[2].lower(), cmd=p[3] if len(p) > 3 else ""))
-    _proc_cache[:] = [time.time(), out]
-    return out
+    _proc_cache[:] = [time.time(), R.SO.processos()]
+    return _proc_cache[1]
 
 
 def gpu_ocupada(procs, nossos):
@@ -894,8 +883,7 @@ def rodada_de(j):
 
 
 # python.exe (não pythonw): processos() só lista python.exe, e é por ele que a fila reencontra o job depois de reiniciar
-PY = str(Path(sys.executable).with_name("python.exe"))
-DESACOPLADO = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
+PY = str(Path(sys.executable).with_name("python.exe")) if R.SO.WIN else sys.executable
 
 
 def iniciar(j):
@@ -911,11 +899,7 @@ def iniciar(j):
     with open(d / "fila.log", "a", encoding="utf8") as log:  # o filho herda o handle; o servidor fecha a cópia dele já
         log.write(f"\n=== {time.strftime('%Y-%m-%d %H:%M:%S')} {j['etapa']} {j.get('preset') or ''}\n")
         log.flush()
-        kw = dict(stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, cwd=HERE, close_fds=True)
-        try:  # sai também do job object de quem abriu o servidor (terminal, agente), se ele deixar
-            p = subprocess.Popen(cmd, creationflags=DESACOPLADO | subprocess.CREATE_BREAKAWAY_FROM_JOB, **kw)
-        except OSError:
-            p = subprocess.Popen(cmd, creationflags=DESACOPLADO, **kw)
+        p = R.SO.solto(cmd, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, cwd=HERE, close_fds=True)
     j.update(status="rodando", pid=p.pid, inicio=time.time(), espera=None)
 
 
@@ -1077,7 +1061,7 @@ def cancelar(jid):
             raise RuntimeError("esse item não está mais na fila")
         if j["status"] == "rodando":
             if vivo(j, processos()):  # só o runner que a fila abriu, com a árvore dele (COLMAP/LichtFeld)
-                subprocess.run(["taskkill", "/PID", str(j["pid"]), "/T", "/F"], capture_output=True, creationflags=R.NW)
+                R.SO.encerra(j["pid"])
             r = rodada_de(j)
             k = "train" if R.state(r).get("sfm_status") == "ok" else "sfm"
             if j["etapa"] != "teste":
@@ -1145,7 +1129,7 @@ def iters_de(nome):
     try:
         p = R.preset(nome)
         if "etapas" in p:
-            s = next((s for s in p["etapas"] if s.get("plugin") == "lichtfeld"), None)
+            s = next((s for s in p["etapas"] if s.get("plugin") in ("lichtfeld", "brush")), None)
             return int(M.resolve(s)[1]["iters"]) if s else R.ITERS
         lfs = p.get("lfs") or (R.padrao() or {}).get("lfs") or {}
     except KeyError:  # preset apagado do presets.json com rodada na fila
@@ -1163,6 +1147,7 @@ def progresso(sc, etapa):
             it = re.findall(r"at iter (\d+)", cauda(li, 1 << 20)) if li.exists() else []
             if not it and li.exists() and li.stat().st_size > 1 << 20:
                 return .97, "avaliando e salvando", 30  # a avaliação final enche o log de mensagens de carga de imagem
+            it = it or re.findall(r"(?:Refine|Eval) iter (\d+)", cauda(d / "train.log"))  # Brush: só o train.log
             n = R.state(sc).get("iters") or R.ITERS
             f = int(it[-1]) / n if it else 0
             if f < .03:
@@ -1171,7 +1156,8 @@ def progresso(sc, etapa):
         txt = (d / "sfm.log").read_text(encoding="utf8", errors="replace")
         secs = txt.split("\n$ ")
         # o caminho do exe tem espaço ("Gaussian Splatting"): split() dava o passo "Gaussian" em todas as etapas (bug 14/12)
-        m = re.match(r".*?([\w-]+)\.exe\"?\s+(\w+)", secs[-1].split("\n", 1)[0])
+        cab = secs[-1].split("\n", 1)[0]
+        m = re.match(r".*?([\w-]+)\.exe\"?\s+(\w+)", cab) or re.search(r"(?:^|/)(colmap)\"?\s+(\w+)", cab)  # sem .exe no Mac e no PATH
         passo = (m[2] if m[1] == "colmap" else m[1]) if m else ""
         corpo, f = secs[-1], None
         if m := re.findall(r"Processed file \[(\d+)/(\d+)\]", corpo):
@@ -1705,18 +1691,18 @@ class H(SimpleHTTPRequestHandler):
                 if p.suffix.lower() not in (".ply", ".splat", ".spz") or not p.is_file() \
                         or not (p.is_relative_to(R.ROOT.resolve()) or p.is_relative_to(ESTUDOS.resolve())):
                     raise ValueError(f"não é um splat do painel: {p}")
-                exe = SPLAT_REPAIR / "node_modules/electron/dist/electron.exe"
+                exe = SPLAT_REPAIR / "node_modules/electron/dist" / ("electron.exe" if R.SO.WIN else "Electron.app/Contents/MacOS/Electron")
                 if not exe.exists():
                     raise RuntimeError(f"Splat Repair não encontrado em {SPLAT_REPAIR}")
                 # ponytail: abre a build pronta; start.cmd (atalho do app) é quem recompila depois de mudar o código
-                subprocess.Popen([str(exe), str(SPLAT_REPAIR), str(p)], cwd=SPLAT_REPAIR, creationflags=DESACOPLADO,
-                                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                R.SO.solto([str(exe), str(SPLAT_REPAIR), str(p)], cwd=SPLAT_REPAIR,
+                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 return self.send_json(dict(ok=True, arquivo=str(p)))
             if u.path == "/api/explorer":  # mostra o arquivo selecionado no Explorer; só arquivo que o painel já serve
                 p = Path(q["p"]).resolve()
                 if not p.is_file() or not any(p.is_relative_to(r.resolve()) for r in (R.ROOT, ESTUDOS, *midia_raizes())):
                     raise ValueError(f"arquivo fora do painel: {p}")
-                subprocess.Popen(f'explorer.exe /select,"{p}"')  # ponytail: explorer só entende /select,"caminho" numa linha crua
+                R.SO.mostra(p)
                 return self.send_json(dict(ok=True, arquivo=str(p)))
             return self.send_error(404)
         except (KeyError, StopIteration) as e:
@@ -1770,7 +1756,12 @@ if __name__ == "__main__":
     ThreadingHTTPServer.allow_reuse_address = False
     ThreadingHTTPServer.request_queue_size = 128  # o padrão (5) recusa conexões quando a página abre muitos arquivos juntos
     srv = ThreadingHTTPServer(("127.0.0.1", PORT), H)
-    (R.ROOT / "dashboard.pid").write_text(str(__import__("os").getpid()))  # a bandeja encerra o servidor por este PID
+    R.ROOT.mkdir(parents=True, exist_ok=True)  # primeira execução
+    if not (trava := R.SO.trava(R.ROOT / "dashboard.lock")):  # dois servidores na mesma pasta rodariam a mesma fila em dobro
+        sys.exit("outro SplatCaster já usa " + str(R.ROOT))
+    if os.environ.get("SPLATCASTER_PAI"):  # aberto pelo app: a entrada fecha quando ele sai ou cai, e o servidor sai junto (os jobs seguem)
+        threading.Thread(target=lambda: (sys.stdin.buffer.read(), os._exit(0)), daemon=True).start()
+    (R.ROOT / "dashboard.pid").write_text(str(os.getpid()))  # a bandeja encerra o servidor por este PID
     print(f"dashboard em http://127.0.0.1:{PORT}", flush=True)
     threading.Thread(target=fila_loop, daemon=True).start()
     srv.serve_forever()

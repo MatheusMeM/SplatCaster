@@ -451,3 +451,8 @@ body.arrastando .main{outline:2px dashed var(--pri);outline-offset:-8px}
 @media (max-width:760px){ .hd .r.mtr{display:flex!important;flex-wrap:wrap;margin:10px 0 0;width:100%} .hd:has(.mtr){flex-wrap:wrap} }
 @media (max-width:760px){ .cadeia .nd,.mtq{flex:none} }
 .pnome label.adv{white-space:nowrap;padding-right:4px} .pnome{padding-right:2px}
+/* first run */
+.setup{max-width:640px;margin:6vh auto 0;display:flex;flex-direction:column;gap:16px}
+.setup h1{font:500 32px/1.15 var(--display);margin:0;text-wrap:balance}
+.setup p{margin:0;color:var(--body)}
+.setup .card{display:flex;flex-direction:column;gap:6px}

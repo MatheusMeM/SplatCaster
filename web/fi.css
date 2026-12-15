@@ -1,5 +1,11 @@
 /* SplatCaster design tokens */
-@import url('https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap');
+@font-face{font-family:"Hanken Grotesk";font-weight:500;font-display:swap;src:url(vendor/hanken-grotesk-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"Hanken Grotesk";font-weight:700;font-display:swap;src:url(vendor/hanken-grotesk-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:"Inter";font-weight:400;font-display:swap;src:url(vendor/inter-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Inter";font-weight:500;font-display:swap;src:url(vendor/inter-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"Inter";font-weight:600;font-display:swap;src:url(vendor/inter-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"JetBrains Mono";font-weight:400;font-display:swap;src:url(vendor/jetbrains-mono-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"JetBrains Mono";font-weight:500;font-display:swap;src:url(vendor/jetbrains-mono-latin-500-normal.woff2) format("woff2")}
 :root{
   --bg:#000;--elev:#1A1A1A;--card:#0B0B0B;--fg:#F7F5EB;--body:#B5B1A9;--label:#8B8781;--dim:#666361;--faint:#5A5754;
   --pri:#A8E05E;--sec:#B7AED9;--l35:rgba(247,245,235,.35);--l30:rgba(247,245,235,.30);--l18:rgba(247,245,235,.18);--l10:rgba(247,245,235,.10);

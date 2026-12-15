@@ -401,5 +401,17 @@
  "pl.needinstall": "Instale antes de enfileirar: {l}.",
  "pl.needscene": "Marque pelo menos uma cena.",
  "pl.badname": "Nome: letras minúsculas, números e _",
- "pl.seequeue": "Ver fila"
+ "pl.seequeue": "Ver fila",
+ "nav.setup": "Preparação",
+ "su.title": "Dois motores antes da primeira cena",
+ "su.txt": "O SplatCaster baixa das fontes oficiais e guarda na pasta de dados dele. Só acontece uma vez.",
+ "su.colmap": "COLMAP e ffmpeg",
+ "su.colmaptxt": "Acha de onde cada foto foi tirada e extrai quadros de vídeo. ffmpeg: licença LGPL.",
+ "su.brush": "Brush",
+ "su.brushtxt": "Treina o Gaussian splat na placa de vídeo deste computador.",
+ "su.go": "Baixar e instalar",
+ "su.wait": "Instalando…",
+ "su.later": "Agora não",
+ "su.ready": "Tudo pronto",
+ "su.readytxt": "Os motores estão instalados. Crie um projeto com suas fotos ou vídeos."
 }

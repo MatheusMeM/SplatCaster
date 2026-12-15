@@ -401,5 +401,17 @@
  "pl.needinstall": "Install before queueing: {l}.",
  "pl.needscene": "Select at least one scene.",
  "pl.badname": "Name: lowercase letters, digits and _",
- "pl.seequeue": "See queue"
+ "pl.seequeue": "See queue",
+ "nav.setup": "Setup",
+ "su.title": "Two engines before the first scene",
+ "su.txt": "SplatCaster downloads them from the official sources and keeps them in its data folder. You do this once.",
+ "su.colmap": "COLMAP and ffmpeg",
+ "su.colmaptxt": "Finds where each photo was taken and pulls frames from video. ffmpeg: LGPL license.",
+ "su.brush": "Brush",
+ "su.brushtxt": "Trains the Gaussian splat on this computer's graphics card.",
+ "su.go": "Download and install",
+ "su.wait": "Installing…",
+ "su.later": "Not now",
+ "su.ready": "Ready",
+ "su.readytxt": "The engines are installed. Create a project with your photos or videos."
 }

@@ -1,0 +1,17 @@
+{
+ "id": "brush", "nome": "Brush", "etapa": "treino", "entrada": "poses", "saida": "splat",
+ "descricao": "Treino de Gaussian splat em Windows e Mac, em GPU NVIDIA, AMD, Intel ou Apple, sem CUDA. É o motor usado quando não há LichtFeld.",
+ "paper": {"titulo": "3D Gaussian Splatting for Real-Time Radiance Field Rendering", "autores": "Kerbl et al.", "ano": 2023, "url": "https://arxiv.org/abs/2308.04079"},
+ "repo": "https://github.com/ArthurBrussee/brush", "licenca": "Apache-2.0", "comercial": true, "gpu": true, "tamanho_mb": 151, "testado": false,
+ "instalar": [["{python}", "{plugin}/instala.py", "{instalado}"]],
+ "passos": [["{instalado}/brush_app{exe}", "{dataset}", "--total-steps", "{iters}", "--max-resolution", "{lado}", "--max-splats", "{max_splats}", "--sh-degree", "{sh}", "--eval-split-every", "8", "--export-path", "{saida}", "--export-name", "splat.ply", "--export-every", "{iters}"]],
+ "gpu_passos": [1],
+ "resultado": {"ply": "splat.ply"},
+ "params": [
+  {"id": "iters", "tipo": "int", "padrao": 7000, "min": 100, "max": 200000, "rotulo": "Iterações"},
+  {"id": "lado", "tipo": "int", "padrao": 1600, "min": 256, "max": 8192, "avancado": true, "rotulo": "Lado maior da imagem (px)"},
+  {"id": "max_splats", "tipo": "int", "padrao": 10000000, "min": 10000, "max": 50000000, "avancado": true, "rotulo": "Teto de gaussianas"},
+  {"id": "sh", "tipo": "int", "padrao": 3, "min": 0, "max": 4, "avancado": true, "rotulo": "Grau dos harmônicos esféricos", "ajuda": "0 = cor fixa, arquivo menor"}
+ ],
+ "presets": {"7k": {}, "30k": {"iters": 30000}}
+}
