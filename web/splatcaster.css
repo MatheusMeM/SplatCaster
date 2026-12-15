@@ -382,6 +382,12 @@ body.arrastando .main{outline:2px dashed var(--pri);outline-offset:-8px}
 .pj .it{background:var(--s1);border:1px solid var(--l18);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;min-width:0}
 .pj .it img,.pj .it video{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;background:#000}
 .pj .it .ab{display:flex;align-items:center;justify-content:center;aspect-ratio:16/9;background:#050505}
+.pj .it.csv{grid-column:1/-1}
+.pj .tw{overflow:auto;max-height:420px}
+.pj .tw table{border-collapse:collapse;width:100%;font:12px var(--mono);font-variant-numeric:tabular-nums}
+.pj .tw th,.pj .tw td{padding:6px 10px;border-bottom:1px solid var(--l10);text-align:left;white-space:nowrap}
+.pj .tw th{position:sticky;top:0;background:var(--s1);color:var(--label);font-weight:500}
+.pj .tw td{color:var(--body)}
 .pj .it .lg{padding:8px 12px;font:11px var(--mono);color:var(--label);display:flex;justify-content:space-between;gap:8px;min-width:0}
 .pj .it .lg a{color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .pj .it .lg span{white-space:nowrap}

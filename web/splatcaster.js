@@ -35,7 +35,7 @@
     saber: '<path d="M4 5h6a2 2 0 012 2v12a2 2 0 00-2-2H4zM20 5h-6a2 2 0 00-2 2v12a2 2 0 012-2h6z"/>',
     ag: '<rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 3v4M9 12h.01M15 12h.01M9 16h6"/>',
     cfg: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',
-    busca: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>', mais: '<path d="M12 5v14M5 12h14"/>',
+    busca: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>', mais: '<path d="M12 5v14M5 12h14"/>', pasta: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
     up: '<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>',
     cards: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
     rows: '<path d="M4 6h16M4 12h16M4 18h16"/>',
@@ -358,10 +358,10 @@
     splat: {cls: "ok", src: (s, v) => vurl(s, v, "splat") + "&embed=1",
       ctl: (s, v) => `<a class="b sm" href="${esc(vurl(s, v, "splat"))}">${t("pj.full")}</a>${s.sfm === "ok" ? `<a class="b sm g" href="${esc(vurl(s, v, "colmap"))}">${t("pj.poses")}</a>` : ""}`},
     // Any4D: the study's own HTML (player and data inside the file), with its own play bar
-    a4d: {cls: "no", src: (s, v) => v.html,
-      ctl: (s, v) => `<a class="b sm" href="${esc(vurl(s, v))}">${t("pj.panelplayer")}</a><a class="b sm g" href="${esc(v.html)}" target="_blank">${t("pj.newtab")}</a>`},
+    a4d: {cls: "no", src: (s, v) => vurl(s, v) + "&embed=1",  // the panel player: layers, appearance, camera, record video
+      ctl: (s, v) => `<a class="b sm" href="${esc(vurl(s, v))}">${t("pj.full")}</a><a class="b sm g" href="${esc(v.html)}" target="_blank">${t("pj.newtab")}</a>`},
   };
-  const PJ = {k: null, aba: null, mod: "", sig: {}};
+  const PJ = {k: null, aba: null, mod: "", sig: {}, csv: {}};
   const pode = s => !s.externo && !s.deleted;  // study projects train outside the panel queue
   function projeto1() {  // the skeleton: changes only with the project or the open training, so polls never reload the viewer
     if (!S) return `<div class="vazio">${t("loading")}</div>`;
@@ -386,6 +386,7 @@
     const nome = i.nome.split("/").pop(), vv = i.tipo === "html" && (s.versoes || []).find(v => v.html === i.url);
     const lg = `<div class="lg"><a href="${esc(i.url)}" target="_blank" title="${esc(i.nome)}">${esc(nome)}</a><span>${fmt(i.mb, i.mb < 10 ? 1 : 0)} MB · ${rel(i.t)}${i.caminho ? ` · <button class="lnk" data-exp="${esc(i.caminho)}">Explorer</button>` : ""}</span></div>`;
     if (["jpg", "jpeg", "png", "webp", "gif"].includes(i.tipo)) return `<div class="it"><a href="${esc(i.url)}" target="_blank"><img src="${esc(i.url)}" loading="lazy" alt=""></a>${lg}</div>`;
+    if (i.tipo === "csv") return `<div class="it csv"><div class="tw" data-csv="${esc(i.url)}">${PJ.csv[i.url] ?? `<span class="sub">${t("loading")}</span>`}</div>${lg}</div>`;
     if (["mp4", "webm"].includes(i.tipo)) return `<div class="it"><video controls loop preload="metadata" src="${esc(i.url)}" ${i.poster ? `poster="${esc(i.poster)}"` : ""}></video>${lg}</div>`;
     return `<div class="it"><div class="ab">${vv ? `<a class="b sm p" href="${esc(pjHref(s, vv.id))}">${t("pj.open_viewer")}</a>` : `<a class="b sm" href="${esc(i.url)}" target="_blank">${t("pj.open", {t: i.tipo})}</a>`}</div>${lg}</div>`;
   }
@@ -396,7 +397,7 @@
     const ps = vs.map(dB).filter(x => x != null), melhor = ps.length ? Math.max(...ps) : null, mv = melhor != null && vs.find(x => dB(x) === melhor);
     const trab = jobs(s)[0], rodando = busy(s);
     set("pjHd", `<div><a class="lbl" href="#projects">${t("nav.projects")} / ${esc(tit)}</a><h1>${esc(tit)}</h1></div>
-      <div class="r"><span class="es ${EST_CL[estado(s)] || ""}">${estTxt(s)}</span>${p ? `<button class="b p" data-treino>${ic("mais")}${t("pj.new")}</button>` : ""}</div>`);
+      <div class="r"><span class="es ${EST_CL[estado(s)] || ""}">${estTxt(s)}</span>${pjArq(s) ? `<button class="b" data-exp="${esc(pjArq(s))}">${ic("pasta")}${t("pj.folder")}</button>` : ""}${p ? `<button class="b p" data-treino>${ic("mais")}${t("pj.new")}</button>` : ""}</div>`);
     const poses = s.sfm === "ok" ? [`${fmt(reg ?? 0)}/${fmt(fr ?? 0)}`, "COLMAP"] : s.sfm === "fail" ? [t("pj.failed"), t("pj.reg", {reg: fmt(reg ?? 0), n: fmt(fr ?? 0)})]
       : s.sfm === "rodando" ? [t("pj.running"), "COLMAP"] : ["—", t(s.externo ? "pj.outside" : "pj.notrun")];
     const treino = rodando || trab ? [t(rodando ? "pj.running" : "pj.queued"), trab ? t("step." + trab.etapa) + (trab.preset ? " · " + trab.preset : "") : ""]
@@ -422,7 +423,15 @@
     set("pjAb", !a ? "" : `<div class="abas" role="tablist">${abas.map(x => `<button class="aba ${x === a ? "on" : ""}" role="tab" aria-selected="${x === a}" data-aba="${esc(x.k)}">${esc(x.nome)} <em>${fmt(x.n)}</em></button>`).join("")}</div>
       ${a.k === "fotos" ? `<div class="card pjf"><div><b>${t("photos", {n: fr})}</b><div class="sub">${t("pj.photos_tab")}</div></div><a class="b" href="fotos.html?${qgn(s)}">${t("pj.open_photos")}</a></div>`
         : `${a.g.nota ? `<p class="sub">${esc(a.g.nota)}</p>` : ""}<div class="gr">${a.g.itens.map(i => item(s, i)).join("")}</div>`}`);
+    for (const el of document.querySelectorAll("#pjAb [data-csv]")) if (PJ.csv[el.dataset.csv] == null)
+      fetch(el.dataset.csv).then(r => r.ok ? r.text() : Promise.reject(r.status)).then(tx => {
+        const L = csv(tx); el.innerHTML = PJ.csv[el.dataset.csv] = !L.length ? "" : `<table><thead><tr>${L[0].map(c => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${L.slice(1).map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+      }).catch(x => { el.innerHTML = `<span class="sub">${esc(String(x))}</span>`; });
   }
+  const csv = tx => tx.trim() ? tx.trim().split(/\r?\n/).map(l => [...l.matchAll(/("([^"]|"")*"|[^,]*)(,|$)/g)].slice(0, -1).map(m => m[1].replace(/^"|"$/g, "").replace(/""/g, '"'))) : [];
+  // the file that "Open folder" selects in Explorer: the open version, else a study file, else a photo
+  const pjArq = s => { const v = pjVer(s), u = v && (v.ply || v.html), p = u && new URL(u, location.href).searchParams.get("p");
+    return p || (s.midias || []).flatMap(g => g.itens).find(i => i.caminho)?.caminho || (s.fotos || []).find(f => f.caminho)?.caminho || ""; };
   function dlgTreino() {
     const s = pjCena(); if (!s) return;
     $("ov").onclick = null;
@@ -545,6 +554,8 @@
     const md = el.closest("[data-mod]");
     if (md) { PJ.mod = md.dataset.mod; md.parentNode.querySelectorAll("[data-mod]").forEach(b => b.classList.toggle("on", b === md)); return; }
     const ab = el.closest("[data-aba]"); if (ab) { PJ.aba = ab.dataset.aba; return pjParciais(true); }
+    const xp = el.closest("[data-exp]");
+    if (xp) { try { await P.api("/api/explorer?p=" + encodeURIComponent(xp.dataset.exp)); } catch (x) { alert(x.message); } return; }
     const ch = el.closest("[data-cheia]");
     if (ch) { ch.textContent = t($("pjVis").classList.toggle("cheia") ? "pj.exitfull" : "pj.fullscreen"); return; }
     if (el.closest("[data-rodar]")) {

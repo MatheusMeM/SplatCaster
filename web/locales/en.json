@@ -308,5 +308,6 @@
  "pj.open_viewer": "Open in viewer",
  "pj.open": "Open {t}",
  "pj.queued": "queued",
- "m.modelph": "List models, or type the model name"
+ "m.modelph": "List models, or type the model name",
+ "pj.folder": "Open folder"
 }

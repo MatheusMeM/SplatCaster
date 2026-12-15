@@ -308,5 +308,6 @@
  "pj.open_viewer": "Abrir no visualizador",
  "pj.open": "Abrir {t}",
  "pj.queued": "na fila",
- "m.modelph": "Liste os modelos ou digite o nome do modelo"
+ "m.modelph": "Liste os modelos ou digite o nome do modelo",
+ "pj.folder": "Abrir pasta"
 }
