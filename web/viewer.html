@@ -73,8 +73,9 @@ body.embed #panel::before,body.embed #panel>h2{display:none}body.embed.a4d.ponte
 #emb .pop label{display:flex;gap:8px;align-items:center;cursor:pointer}
 #emb .pop input{accent-color:var(--pri)}
 #emb .med{font:500 11px var(--mono);color:var(--fg);background:rgba(0,0,0,.78);border-radius:999px;padding:8px 12px;border:1px solid var(--l18)}
-#cmp{position:absolute;inset:0;display:none;pointer-events:none;z-index:2}
-#cmp img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#cmp{position:absolute;inset:0;display:none;pointer-events:none;z-index:2;overflow:hidden}
+/* a câmera 3D usa o campo de visão vertical da foto: a foto ocupa a altura toda, centrada, e sobra ou corta dos lados */
+#cmp img{position:absolute;top:0;left:50%;height:100%;width:auto;max-width:none;transform:translateX(-50%)}
 #cmpCtl{display:none;position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:3;align-items:center;gap:10px;background:rgba(0,0,0,.8);border:1px solid var(--l18);border-radius:999px;padding:6px 14px;font:500 10px var(--mono);color:var(--label);letter-spacing:.1em;text-transform:uppercase}
 body.cmp #cmp{display:block}body.cmp #cmpCtl{display:flex}
 #cmpCtl button{flex:none;min-width:0;padding:6px 10px;border-radius:999px}
@@ -389,9 +390,9 @@ function medeClique(e) {
   if (gsv?.splatMesh && gsv.raycaster) try { // gaussianas sob o cursor (o mesmo raycast que o gs3d usa para o foco)
     gsv.raycaster.setFromCameraAndScreenPosition(cams3.persp, new THREE.Vector2(x, y), new THREE.Vector2(r.width, r.height));
     const hits = []; gsv.raycaster.intersectSplatMesh(gsv.splatMesh, hits);
-    if (hits.length) p = hits[0].origin.clone();
+    if (hits.length) { p = hits[0].origin.clone(); p.fonte = "splat"; }
   } catch (x) { console.warn("raycast do splat", x); }
-  if (!p) { const h = pick(x / r.width * 2 - 1, -(y / r.height) * 2 + 1); if (h) p = new THREE.Vector3(...h.point); } // reserva: nuvem COLMAP
+  if (!p) { const h = pick(x / r.width * 2 - 1, -(y / r.height) * 2 + 1); if (h) { p = new THREE.Vector3(...h.point); p.fonte = "colmap"; } } // reserva: nuvem COLMAP
   if (!p) return medTxt("nada sob o cursor: clique em cima da cena");
   if (medPts.length === 2) medPts.length = 0;
   medPts.push(p); medDesenha();
@@ -404,7 +405,7 @@ const medBolas = [0, 1].map(() => new THREE.Mesh(new THREE.SphereGeometry(1, 10,
 medLinha.renderOrder = medBolas[0].renderOrder = medBolas[1].renderOrder = 9; overlay.add(medLinha, ...medBolas);
 let medindo = false; const medPts = [];
 const medDesenha = () => { medGeo.setFromPoints(medPts); medBolas.forEach((b, i) => { b.visible = medindo && !!medPts[i]; if (medPts[i]) { b.position.copy(medPts[i]); b.scale.setScalar(R * .006); } }); medLinha.visible = medindo; };
-const chaveEsc = `escala:${g}/${n}`;
+const chaveEsc = `escala:${g}/${n}/${ver?.id || ""}`; // por versão: cada versão pode vir de outro COLMAP (outra escala)
 const escala = () => { try { return +localStorage.getItem(chaveEsc) || 0; } catch { return 0; } };
 const medTxt = (t, d) => { const s = $("embMed"); s.hidden = false; s.textContent = t; s.dataset.d = d ?? "";
   $("embCal").hidden = d == null; };
@@ -439,7 +440,9 @@ if (P.has("embed")) {
     try { if (m > 0) localStorage.setItem(chaveEsc, String(m / d)); else localStorage.removeItem(chaveEsc); } catch {}
     medTxt(m > 0 ? `${m.toLocaleString("pt-BR")} m (escala salva)` : `${d.toLocaleString("pt-BR", { maximumFractionDigits: 3 })} unidades da cena`, d); };
   $("embRec").onclick = () => {
-    if (gravar.rec) return gravar.rec.stop();
+    if (gravar.rec) { // o codificador leva ~1 s para soltar o primeiro pedaço na primeira gravação: espera ele antes de parar
+      const t0 = Date.now(), para = () => gravar.partes.some(p => p.size > 1000) || Date.now() - t0 > 6000 ? gravar.rec?.stop() : setTimeout(para, 150);
+      $("embRec").textContent = "finalizando…"; return para(); }
     const cv = el.querySelector("canvas"); if (!cv?.captureStream || !window.MediaRecorder) return medTxt("este navegador não grava o 3D");
     const tipo = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"].find(t => MediaRecorder.isTypeSupported(t));
     gravar.partes = []; gravar.rec = new MediaRecorder(cv.captureStream(30), tipo ? { mimeType: tipo, videoBitsPerSecond: 12e6 } : {});
@@ -449,10 +452,12 @@ if (P.has("embed")) {
       a.href = URL.createObjectURL(b); a.download = `${n}_${ver?.id || mode}_${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.webm`.replace(/[\\/:*?"<>| ]+/g, "_");
       a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
       gravar.rec = null; $("embRec").classList.remove("rec"); $("embRec").textContent = "Gravar vídeo"; };
-    gravar.rec.start(500); $("embRec").classList.add("rec"); $("embRec").textContent = "● Parar e baixar"; };
+    // o gs3d só redesenha quando a câmera mexe: sem quadro novo o gravador sai vazio; força um quadro por volta enquanto grava
+    const forca = () => { if (!gravar.rec) return; gsv?.forceRenderNextFrame?.(); requestAnimationFrame(forca); };
+    gravar.rec.start(500); requestAnimationFrame(forca); $("embRec").classList.add("rec"); $("embRec").textContent = "● Parar e baixar"; };
   addEventListener("pointerdown", e => { if (!e.target.closest("#embCam")) $("embCam").classList.remove("aberto"); });
 }
-window.__emb = { medir: () => medPts.map(p => p.toArray()), cur: () => cur, rec: () => gravar.partes.map(p => p.size) };  // inspeção pelos testes
+window.__emb = { medir: () => medPts.map(p => p.toArray()), fontes: () => medPts.map(p => p.fonte), cur: () => cur, rec: () => gravar.partes.map(p => p.size) };  // inspeção pelos testes
 </script>
 </body>
 </html>
