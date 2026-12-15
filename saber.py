@@ -208,7 +208,7 @@ def fontes(D):
         txt = " · ".join(str(x) for x in (s["name"], s.get("titulo"), s.get("kind"), s.get("verdict"), s.get("nota"), s.get("error"),
                                            s.get("sfm") and f"poses {s['sfm']}", s.get("train") and f"training {s['train']}",
                                            s.get("psnr") and f"PSNR {s['psnr']:.2f} dB") if x)
-        href = f"midias.html?n={urllib.parse.quote(s['name'])}" if s.get("externo") or s.get("midias") else f"projeto.html?{q(s['group'], s['name'])}"
+        href = f"./#project?{q(s['group'], s['name'])}"
         yield "project", s.get("titulo") or s["name"], txt, href
     for j in D.fila_ler():
         if j["status"] != "falhou":

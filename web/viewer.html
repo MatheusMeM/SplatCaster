@@ -54,6 +54,8 @@ body.app.vw.a4d #view,body.app.vw.a4d #panel{bottom:var(--rodape)}
 body.a4d #view iframe{display:block;width:100%;height:100%;border:0;background:#fff}
 body.a4d :is(#strip,.ctl,#legend,#stats,#panel>details,#sel,#tColmap,#tSplat,#bRepair,#vTag){display:none!important}
 @media (max-width:760px){body.a4d #view{bottom:40vh}}
+/* embed=1: só o 3D, dentro da página de projeto (a página traz os controles e o link para o visualizador completo) */
+body.embed{--pw:0px}body.embed #view{inset:0!important}body.embed :is(#panel,#strip,.hud){display:none!important}body.embed #msg{left:50%}
   hr.div{border:0;border-top:1px dashed rgba(247,245,235,.30);margin:12px 0;width:100%} details .ajuda{margin:8px 0}
 </style>
 <script type="importmap">
@@ -95,6 +97,7 @@ import * as THREE from "three";
 const { Camera, Controller, attach, toThree, SCHEMES } = window.Camera3D;
 const $ = id => document.getElementById(id), V = a => new THREE.Vector3(...a);
 const P = new URLSearchParams(location.search), g = P.get("g"), n = P.get("n"), mode = P.get("m") || "colmap";
+if (P.has("embed")) document.body.classList.add("embed");
 let ply = P.get("ply");
 const msg = t => $("msg").textContent = t || "";
 $("title").textContent = n;
@@ -284,6 +287,7 @@ if (mode === "splat") {
   viewer.start(); msg();
   $("ptsCtl").style.display = $("monoCtl").style.display = "none";
   $("cGrid").checked = false; $("cPath").checked = false;
+  if (P.has("embed")) $("cCams").checked = false;  // na página de projeto, só o splat
 } else {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(devicePixelRatio); el.appendChild(renderer.domElement);
@@ -343,6 +347,7 @@ addEventListener("keydown", e => { // tecla que a câmera já usou (setas no 3D 
   else if (e.key === "Escape") overview(); });
 $("strip").innerHTML = cams.map((c, i) => `<img loading="lazy" src="/thumb?${q(c.name)}" title="${c.name}" data-i="${i}" alt="">`).join("");
 $("strip").onclick = e => { if (e.target.dataset.i) go(+e.target.dataset.i); };
+if (P.has("embed") && cams.length) go(0);  // embutido: abre da primeira foto, não da visão geral
 </script>
 </body>
 </html>

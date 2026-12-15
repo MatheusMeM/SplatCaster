@@ -16,7 +16,7 @@
   // a moldura das páginas de detalhe aponta para as telas do index (SplatCaster); nome no idioma escolhido lá
   const pt = (localStorage.getItem("sc_lang") || "en") === "pt-BR", w = (en, p) => pt ? p : en;
   const ITENS = [
-    {id: "cenas", nome: w("Projects", "Projetos"), href: "./#projects", tecla: "1", ativo: p => p.endsWith("/projeto.html") || p.endsWith("/midias.html") || p.endsWith("/classic.html")},
+    {id: "cenas", nome: w("Projects", "Projetos"), href: "./#projects", tecla: "1", ativo: p => p.endsWith("/fotos.html") || p.endsWith("/classic.html")},
     {id: "splat", nome: "Splat", href: () => ultimo() || "./", tecla: "2", ativo: p => p.endsWith("/viewer.html"), dica: w("last splat opened", "último splat aberto")},
     {id: "fila", nome: w("Queue", "Fila"), href: "./#queue", tecla: "3", ativo: p => p.endsWith("/controle.html")},
     {id: "testes", nome: w("Methods", "Métodos"), href: "./#methods", tecla: "4", ativo: p => p.endsWith("/testes.html")},
@@ -26,6 +26,7 @@
   const visor = location.pathname.endsWith("/viewer.html");
 
   function monta() {
+    if (new URLSearchParams(location.search).has("embed")) return;  // visualizador dentro da página de projeto: sem moldura
     document.body.classList.add("app");
     if (visor) {
       document.body.classList.add("vw");
@@ -40,7 +41,7 @@
       `<span class="sp"></span><button class="it" id="appAbrir" title="Abrir cena ou splat pelo nome · Ctrl+K">${IC.abrir}<span>Abrir</span></button>`;
     const tit = document.createElement("header");
     tit.className = "appbar";
-    const PAG = {"classic.html": "Cenas", "projeto.html": "Fotos do projeto", "viewer.html": "Splat", "plano.html": "Plano", "testes.html": "Testes", "controle.html": "Atividade"};
+    const PAG = {"classic.html": "Cenas", "fotos.html": "Fotos do projeto", "viewer.html": "Splat", "plano.html": "Plano", "testes.html": "Testes", "controle.html": "Atividade"};
     const pag = PAG[p.split("/").pop() || "/"] || PAG["/"];
     tit.innerHTML = `<span class="bc"><b>SplatCaster</b>${pag ? `<i>/</i>${esc(pag)}` : ""}</span>
       <span class="wm">SplatCaster</span>
@@ -138,8 +139,8 @@
         for (const v of s.versoes || [])
           itens.push({tipo: v.html ? "Any4D" : "splat", nome: `${nm} · ${v.id}`, sub: `${v.mb} MB${v.psnr != null ? " · " + (+v.psnr).toFixed(2) + " dB" : ""}${v.id === s.padrao ? " · padrão" : ""}`,
             href: `viewer.html?${qs}&m=splat&v=${encodeURIComponent(v.id)}${v.ply ? "&ply=" + encodeURIComponent(v.ply) : ""}`});
-        if (s.midias) itens.push({tipo: "imagens", nome: nm, sub: `${s.midias.reduce((a, g) => a + g.itens.length, 0)} arquivos`, href: `midias.html?n=${encodeURIComponent(s.name)}`});
-        if (!s.externo) itens.push({tipo: "fotos", nome: nm, sub: `${s.group} · ${s.frames ?? "–"} fotos`, href: `projeto.html?${qs}`});
+        if (s.midias) itens.push({tipo: "imagens", nome: nm, sub: `${s.midias.reduce((a, g) => a + g.itens.length, 0)} arquivos`, href: `./#project?${qs}`});
+        if (!s.externo) itens.push({tipo: "fotos", nome: nm, sub: `${s.group} · ${s.frames ?? "–"} fotos`, href: `fotos.html?${qs}`});
       }
       lista();
     } catch (e) {}

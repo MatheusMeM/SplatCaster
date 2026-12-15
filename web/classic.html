@@ -248,7 +248,7 @@ function card(s){
       ${s.fotos_alteradas?`<div class="alt">fotos mudaram · rode o COLMAP de novo</div>`:""}
       ${s.error?`<div class="erro" title="${esc(s.error)}">${esc(s.error)}</div>`:""}
     </div>
-    <div class="ft"><a class="btn sm" href="projeto.html?${q}">Fotos</a>
+    <div class="ft"><a class="btn sm" href="fotos.html?${q}">Fotos</a>
       ${sv?`<a class="btn sm pri" href="viewer.html?${q}&m=splat&v=${encodeURIComponent(sv.id)}&ply=${encodeURIComponent(sv.ply)}" title="${esc(sv.id)}">Splat${vs.length>1?" "+esc(sv.id):""}</a>`:""}
       ${s.sfm==="ok"?`<a class="btn sm ghost" href="viewer.html?${q}&m=colmap">3D</a>`:""}
       <span class="sp"></span>${prox}${menu}</div></article>`;

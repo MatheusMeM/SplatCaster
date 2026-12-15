@@ -67,7 +67,7 @@
     const e = estado(s), j = jobs(s)[0];
     return `<span class="${DOT[e]}"></span>${e === "running" || e === "queued" ? t("state." + e, {step: t("step." + (j?.etapa || (s.train === "rodando" ? "lichtfeld" : "colmap")))}) : t("state." + e)}`;
   };
-  const href = s => s.externo || s.midias ? `midias.html?n=${encodeURIComponent(s.name)}` : `projeto.html?g=${encodeURIComponent(s.group)}&n=${encodeURIComponent(s.name)}`;
+  const href = s => `#project?g=${encodeURIComponent(s.group)}&n=${encodeURIComponent(s.name)}`;
   const quando = s => typeof s.mexido === "number" ? s.mexido : typeof s.criado === "number" ? s.criado : 0;
   function splat(s) {  // default splat (or first), for the PSNR cell link
     const vs = s.versoes || [], v = vs.find(x => x.id === s.padrao) || vs[0];
@@ -88,11 +88,11 @@
   };
   const guarda = () => { for (const k of ["f", "tag", "view", "ord"]) localStorage.setItem("sc_" + k, V[k]); };
   const sel = new Set();
-  const rota = () => { const r = location.hash.slice(1); return [...ROTAS.map(x => x[0]), "settings"].includes(r) ? r : "projects"; };
+  const rota = () => { const r = location.hash.slice(1).split("?")[0]; return [...ROTAS.map(x => x[0]), "settings", "project"].includes(r) ? r : "projects"; };
 
   // ---- frame
   function moldura() {
-    const r = rota();
+    const r0 = rota(), r = r0 === "project" ? "projects" : r0;  // a project lights Projects in the menu
     $("rail").innerHTML = `<a class="logo" href="#projects" title="SplatCaster"><img src="icone.svg" alt="SplatCaster"></a>`
       + ROTAS.map(([k, i]) => `<a href="#${k}" class="${k === r ? "on" : ""}">${ic(i)}${t("nav." + k)}</a>`).join("")
       + `<span class="sp"></span><a href="#settings" class="${r === "settings" ? "on" : ""}">${ic("cfg")}${t("nav.settings")}</a>`;
@@ -103,8 +103,8 @@
       + `<a href="#knowledge" class="${r === "knowledge" ? "on" : ""}">${ic("saber")}${t("nav.knowledge")}</a>`;
     $("mt").textContent = t("nav." + r);
     $("q").placeholder = t("search");
-    $("app").classList.toggle("sem", r !== "projects");
-    document.title = `${t("nav." + r)} · SplatCaster`;
+    $("app").classList.toggle("sem", r0 !== "projects");
+    document.title = `${r0 === "project" ? (pjCena()?.titulo || pq().get("n") || t("nav.projects")) : t("nav." + r)} · SplatCaster`;
   }
 
   function status() {
@@ -344,15 +344,101 @@
         <a href="testes.html"><span>${t("s.tests")}</span><small>testes.html</small></a><a href="plano.html"><span>${t("k.plan")}</span><small>plano.html</small></a></div></div></div>`;
   }
 
+  // ---- Project: one page for every project (#project?g=&n=&v=). The 4 steps, the viewer, the trainings, the files.
+  // Each training says its type; the type picks the viewer. A new type (plugin) only adds an entry to TIPO.
+  const pq = () => new URLSearchParams(location.hash.split("?")[1] || "");
+  const qgn = s => `g=${encodeURIComponent(s.group)}&n=${encodeURIComponent(s.name)}`;
+  const pjHref = (s, v) => `#project?${qgn(s)}${v ? "&v=" + encodeURIComponent(v) : ""}`;
+  const pjCena = () => { const q = pq(); return acha(q.get("g") + "/" + q.get("n")); };
+  const pjVer = s => { const vs = s.versoes || []; return vs.find(x => x.id === pq().get("v")) || vs.find(x => x.id === s.padrao) || vs[0]; };
+  const tipo = v => v.html ? "a4d" : "splat";
+  const dB = v => !v.html && v.psnr > 0 ? v.psnr : null;  // a 4D version has no PSNR (the study writes 0)
+  const vurl = (s, v, m) => `viewer.html?${qgn(s)}&v=${encodeURIComponent(v.id)}${v.ply ? "&ply=" + encodeURIComponent(v.ply) : ""}${m ? "&m=" + m : ""}`;
+  const TIPO = {
+    splat: {cls: "ok", src: (s, v) => vurl(s, v, "splat") + "&embed=1",
+      ctl: (s, v) => `<a class="b sm" href="${esc(vurl(s, v, "splat"))}">${t("pj.full")}</a>${s.sfm === "ok" ? `<a class="b sm g" href="${esc(vurl(s, v, "colmap"))}">${t("pj.poses")}</a>` : ""}`},
+    // Any4D: the study's own HTML (player and data inside the file), with its own play bar
+    a4d: {cls: "no", src: (s, v) => v.html,
+      ctl: (s, v) => `<a class="b sm" href="${esc(vurl(s, v))}">${t("pj.panelplayer")}</a><a class="b sm g" href="${esc(v.html)}" target="_blank">${t("pj.newtab")}</a>`},
+  };
+  const PJ = {k: null, aba: null, mod: "", sig: {}};
+  const pode = s => !s.externo && !s.deleted;  // study projects train outside the panel queue
+  function projeto1() {  // the skeleton: changes only with the project or the open training, so polls never reload the viewer
+    if (!S) return `<div class="vazio">${t("loading")}</div>`;
+    const s = pjCena();
+    if (!s) return `<div class="hd"><div><a class="lbl" href="#projects">${t("nav.projects")}</a><h1>${t("pj.notfound")}</h1></div></div><div class="vazio">${t("pj.notfound_sub")}</div>`;
+    const v = pjVer(s), T = v && TIPO[tipo(v)];
+    const vis = v ? `<div class="vis" id="pjVis"><div class="vtl"><b title="${esc(v.id)}">${esc(v.id)}</b><span class="pill ${T.cls}">${t("type." + tipo(v))}</span>${v.id === s.padrao ? `<span class="pill">${t("pj.default_pill")}</span>` : ""}${dB(v) != null ? `<span class="pill">${fmt(dB(v), 2)} dB</span>` : ""}${v.nota ? `<small title="${esc(v.nota)}">${esc(v.nota)}</small>` : ""}</div>
+        <iframe src="${esc(T.src(s, v))}" title="${esc(v.id)}" allow="fullscreen"></iframe>
+        <div class="ctl">${T.ctl(s, v)}<span class="esp"></span><button class="b sm" data-cheia>${t("pj.fullscreen")}</button></div></div>`
+      : `<div class="vis" id="pjVis"><div class="vzv" id="pjNovo"></div></div>`;
+    return `<div class="pj"><div class="hd" id="pjHd"></div><div class="etapas" id="pjEt"></div><div class="hero">${vis}<div class="card trs" id="pjTr"></div></div><div id="pjAb"></div></div>`;
+  }
+  function escolha(s) {  // the model chooser: the default recipe or a method (preset) from Methods
+    const ok = (s.frames ?? 0) >= 3, livre2 = !busy(s) && !jobs(s).length;
+    const ops = [{k: "", nome: t("pj.recipe"), d: s.sfm === "ok" ? "LichtFeld" : "COLMAP + LichtFeld"},
+      ...(PR?.presets || []).map(p => ({k: p.nome, nome: p.nome, d: PR.faltando?.[p.nome]?.length ? t("pj.missing") : p.descricao || "", off: !!PR.faltando?.[p.nome]?.length}))];
+    if (!ops.some(o => o.k === PJ.mod && !o.off)) PJ.mod = "";
+    return `<div class="escolha">${ops.map(o => `<button class="pjo ${o.k === PJ.mod ? "on" : ""}" data-mod="${esc(o.k)}" ${o.off ? "disabled" : ""}><b>${esc(o.nome)}</b><small title="${esc(o.d)}">${esc(o.d)}</small></button>`).join("")}</div>
+      <button class="b p" data-rodar ${ok && livre2 ? "" : "disabled"}>${ic("mais")}${t("pj.run")}</button>${!ok ? `<p class="sub">${t("pj.need3")}</p>` : !livre2 ? `<p class="sub">${t("pj.busy")}</p>` : ""}`;
+  }
+  function item(s, i) {  // one file of a study group
+    const nome = i.nome.split("/").pop(), vv = i.tipo === "html" && (s.versoes || []).find(v => v.html === i.url);
+    const lg = `<div class="lg"><a href="${esc(i.url)}" target="_blank" title="${esc(i.nome)}">${esc(nome)}</a><span>${fmt(i.mb, i.mb < 10 ? 1 : 0)} MB · ${rel(i.t)}${i.caminho ? ` · <button class="lnk" data-exp="${esc(i.caminho)}">Explorer</button>` : ""}</span></div>`;
+    if (["jpg", "jpeg", "png", "webp", "gif"].includes(i.tipo)) return `<div class="it"><a href="${esc(i.url)}" target="_blank"><img src="${esc(i.url)}" loading="lazy" alt=""></a>${lg}</div>`;
+    if (["mp4", "webm"].includes(i.tipo)) return `<div class="it"><video controls loop preload="metadata" src="${esc(i.url)}" ${i.poster ? `poster="${esc(i.poster)}"` : ""}></video>${lg}</div>`;
+    return `<div class="it"><div class="ab">${vv ? `<a class="b sm p" href="${esc(pjHref(s, vv.id))}">${t("pj.open_viewer")}</a>` : `<a class="b sm" href="${esc(i.url)}" target="_blank">${t("pj.open", {t: i.tipo})}</a>`}</div>${lg}</div>`;
+  }
+  function pjParciais(force) {  // the parts that change with polls; each one is rewritten only when its HTML changes
+    const s = pjCena(); if (!s || !$("pjHd")) return;
+    const set = (id, h) => { const e = $(id); if (e && (force || PJ.sig[id] !== h)) { e.innerHTML = h; PJ.sig[id] = h; } };
+    const vs = s.versoes || [], v = pjVer(s), n = vs.length, fr = s.frames, reg = s.registered, tit = s.titulo || s.name, p = pode(s);
+    const ps = vs.map(dB).filter(x => x != null), melhor = ps.length ? Math.max(...ps) : null, mv = melhor != null && vs.find(x => dB(x) === melhor);
+    const trab = jobs(s)[0], rodando = busy(s);
+    set("pjHd", `<div><a class="lbl" href="#projects">${t("nav.projects")} / ${esc(tit)}</a><h1>${esc(tit)}</h1></div>
+      <div class="r"><span class="es ${EST_CL[estado(s)] || ""}">${estTxt(s)}</span>${p ? `<button class="b p" data-treino>${ic("mais")}${t("pj.new")}</button>` : ""}</div>`);
+    const poses = s.sfm === "ok" ? [`${fmt(reg ?? 0)}/${fmt(fr ?? 0)}`, "COLMAP"] : s.sfm === "fail" ? [t("pj.failed"), t("pj.reg", {reg: fmt(reg ?? 0), n: fmt(fr ?? 0)})]
+      : s.sfm === "rodando" ? [t("pj.running"), "COLMAP"] : ["—", t(s.externo ? "pj.outside" : "pj.notrun")];
+    const treino = rodando || trab ? [t(rodando ? "pj.running" : "pj.queued"), trab ? t("step." + trab.etapa) + (trab.preset ? " · " + trab.preset : "") : ""]
+      : n ? [t("pj.trainings", {n}), mv ? t("pj.best", {id: mv.id, db: fmt(melhor, 2)}) : [...new Set(vs.map(x => t("type." + tipo(x))))].join(" · ")]
+      : ["—", t(p ? "pj.choose" : "pj.outside")];
+    const pad = vs.find(x => x.id === s.padrao);
+    const et = [
+      ["pj.s1", fr != null ? fmt(fr) : "—", fr != null ? (s.fora ? t("pj.out", {n: s.fora}) : t(s.kind === "video" ? "pj.frames" : "pj.photos_d")) : t("pj.nophotos"), !s.externo && `fotos.html?${qgn(s)}`, fr == null],
+      ["pj.s2", ...poses, null, s.sfm !== "ok"],
+      ["pj.s3", ...treino, null, !n && !rodando && !trab, p && !n && s.sfm === "ok" && !rodando && !trab],
+      ["pj.s4", pad ? pad.id : "—", pad ? t("pj.default") : t("pj.after"), null, !pad],
+    ];
+    set("pjEt", et.map(([k, val, d, h, ap, agora], i) => `<${h ? `a href="${esc(h)}"` : "div"} class="card et ${ap ? "ap" : ""} ${agora ? "atual" : ""}"><span class="lbl"><i></i>${i + 1} · ${t(k)}</span><div class="v" title="${esc(val)}">${esc(val)}</div><div class="d" title="${esc(d)}">${esc(d)}</div></${h ? "a" : "div"}>`).join(""));
+    set("pjTr", `<div class="cab"><span class="lbl">${t("pj.list", {n})}</span>${p ? `<button class="b sm" data-treino>${ic("mais")}${t("pj.new")}</button>` : ""}</div>
+      ${n ? `<div class="lista">${vs.map(x => `<a class="pjt ${x === v ? "on" : ""}" href="${esc(pjHref(s, x.id))}"><b title="${esc(x.id)}">${esc(x.id)}</b><span class="db ${dB(x) != null && dB(x) === melhor ? "melhor" : ""}">${dB(x) != null ? fmt(dB(x), 2) + " dB" : "—"}</span>${x.gerador ? `<small title="${esc(x.gerador)}">${esc(x.gerador)}</small>` : ""}
+        <span class="tg"><span class="pill ${TIPO[tipo(x)].cls}">${t("type." + tipo(x))}</span>${x.id === s.padrao ? `<span class="pill">${t("pj.default_pill")}</span>` : ""}${x.mb != null ? `<span class="pill">${fmt(x.mb, x.mb < 10 ? 1 : 0)} MB</span>` : ""}</span></a>`).join("")}</div>
+        <div class="pe">${t("pj.hint")}</div>` : `<div class="pe" style="border:0;margin:0;padding:0">${t(p ? "pj.hint0" : "pj.outside_long")}</div>`}`);
+    set("pjNovo", `<div><h3>${t("pj.none_t")}</h3><p>${t(p ? "pj.none_p" : "pj.outside_long")}</p>${p ? escolha(s) : ""}</div>`);
+    const G = (s.midias || []).filter(g => g.itens.length);
+    const abas = [...G.map((g, i) => ({k: "g" + i + g.grupo, nome: g.grupo, n: g.itens.length, g})), ...(!s.externo && fr ? [{k: "fotos", nome: t("pj.tab_photos"), n: fr}] : [])];
+    if (!abas.some(a => a.k === PJ.aba)) PJ.aba = abas[0]?.k;
+    const a = abas.find(a => a.k === PJ.aba);
+    set("pjAb", !a ? "" : `<div class="abas" role="tablist">${abas.map(x => `<button class="aba ${x === a ? "on" : ""}" role="tab" aria-selected="${x === a}" data-aba="${esc(x.k)}">${esc(x.nome)} <em>${fmt(x.n)}</em></button>`).join("")}</div>
+      ${a.k === "fotos" ? `<div class="card pjf"><div><b>${t("photos", {n: fr})}</b><div class="sub">${t("pj.photos_tab")}</div></div><a class="b" href="fotos.html?${qgn(s)}">${t("pj.open_photos")}</a></div>`
+        : `${a.g.nota ? `<p class="sub">${esc(a.g.nota)}</p>` : ""}<div class="gr">${a.g.itens.map(i => item(s, i)).join("")}</div>`}`);
+  }
+  function dlgTreino() {
+    const s = pjCena(); if (!s) return;
+    $("ov").onclick = null;
+    $("ov").innerHTML = `<div class="fundo" data-fecha></div><div class="dlg pjd" role="dialog"><div class="ph"><b style="font:500 20px var(--display)">${t("pj.new")} · ${esc(s.titulo || s.name)}</b><button class="x" data-fecha>✕</button></div>${escolha(s)}</div>`;
+  }
+
   // ---- render
-  const TELA = {projects: projetos, queue: fila, methods: metodos, knowledge: saber, agents: agentes, settings: ajustes};
+  const TELA = {projects: projetos, queue: fila, methods: metodos, knowledge: saber, agents: agentes, settings: ajustes, project: projeto1};
   let sig = "";
   const campo = e => Object.keys(e.form.dataset)[0] + "." + e.name;
   document.addEventListener("change", e => { const o = e.target.matches?.("[data-modelo] [name=prov]") && e.target.selectedOptions[0]; if (o) e.target.form.url.value = o.dataset.url; });
   function render(force) {
     const r = rota(), html = TELA[r](), ag = agora(), s = r + html + ag;
-    if (!force && s === sig) return;
-    sig = s;
+    // project: a forced redraw keeps the skeleton (and the viewer) when it did not change; the parts update below
+    if ((!force || r === "project") && s === sig) { if (r === "project") pjParciais(force); return selbar(); }
+    sig = s; PJ.sig = {};
     // a background redraw (poll, data load) keeps what the user typed and where the caret was; a user action (force) does not
     const ae = document.activeElement, foco = !force && ae?.form && $("main").contains(ae) && campo(ae), car = foco && [ae.selectionStart, ae.selectionEnd];
     const vals = force ? new Map() : new Map([...$("main").querySelectorAll("form [name]")].map(e => [campo(e), e.type === "checkbox" ? e.checked : e.value]));
@@ -360,6 +446,7 @@
     $("main").innerHTML = html; $("agora").innerHTML = ag; $("main").scrollTop = y;
     for (const e of $("main").querySelectorAll("form [name]")) if (vals.has(campo(e))) e[e.type === "checkbox" ? "checked" : "value"] = vals.get(campo(e));
     if (foco) { const e = [...$("main").querySelectorAll("form [name]")].find(e => campo(e) === foco); e?.focus(); try { e?.setSelectionRange(...car); } catch (x) {} }
+    if (r === "project") pjParciais(true);
     selbar();
   }
   function tudo() { moldura(); status(); render(true); }
@@ -381,10 +468,15 @@
     if (rota() === "knowledge" && !PL) { try { PL = await P.get("/api/plano"); } catch (e) { PL = {estados: [], docs: []}; } render(); }
     if (rota() === "knowledge") carregaSaber();
     if (rota() === "agents") { try { [AG, MD] = await Promise.all([P.get("/api/agentes"), P.get("/api/modelo")]); } catch (e) {} render(); }
+    if (rota() === "project" && !PR) { try { PR = await P.get("/api/presets"); } catch (e) {} render(); }
     if (rota() === "methods" && !PR) { try { PR = await P.get("/api/presets"); } catch (e) { PR = {presets: []}; } render(); }
     if (rota() === "queue") pollFila();
   }
-  addEventListener("hashchange", () => { $("main").scrollTop = 0; abreRota(); });
+  addEventListener("hashchange", () => {
+    const k = rota() === "project" && pq().get("g") + "/" + pq().get("n");
+    if (k !== PJ.k) { PJ.k = k; PJ.aba = null; PJ.mod = ""; }  // another project: first tab, default recipe
+    $("main").scrollTop = 0; scrollTo(0, 0); abreRota();
+  });
 
   // ---- tags
   async function salvaTags() { TG = await P.api("/api/tags", JSON.stringify(TG)); render(true); }
@@ -449,6 +541,22 @@
     if (el.closest("[data-ptags]")) { $("ov").onclick = null; return popTags(); }
     if (el.closest("[data-limpa]")) { sel.clear(); return render(true); }
     if (el.closest("[data-novo]")) return abreNovo();
+    if (el.closest("[data-treino]")) { const s = pjCena(); if (s && !(s.versoes || []).length) return $("pjNovo")?.scrollIntoView({behavior: "smooth", block: "center"}); return dlgTreino(); }
+    const md = el.closest("[data-mod]");
+    if (md) { PJ.mod = md.dataset.mod; md.parentNode.querySelectorAll("[data-mod]").forEach(b => b.classList.toggle("on", b === md)); return; }
+    const ab = el.closest("[data-aba]"); if (ab) { PJ.aba = ab.dataset.aba; return pjParciais(true); }
+    const ch = el.closest("[data-cheia]");
+    if (ch) { ch.textContent = t($("pjVis").classList.toggle("cheia") ? "pj.exitfull" : "pj.fullscreen"); return; }
+    if (el.closest("[data-rodar]")) {
+      const s = pjCena(); if (!s) return;
+      const q = qgn(s), m = PJ.mod;
+      if (!confirm(t("pj.runconfirm", {m: m || t("pj.recipe"), p: s.titulo || s.name}) + (!m && s.train === "ok" ? " " + t("pj.replace") : ""))) return;
+      try {
+        if (m) await P.api(`/api/fila?${q}&etapa=teste&preset=${encodeURIComponent(m)}`);
+        else { if (s.sfm !== "ok") await P.api(`/api/fila?${q}&etapa=colmap`); await P.api(`/api/fila?${q}&etapa=lichtfeld`); }
+      } catch (x) { return alert(x.message); }
+      fecha(); return pollState();
+    }
     const row = el.closest("[data-href]"); if (row && !el.closest("a,button")) return location.href = row.dataset.href;
     const lg = el.closest("[data-lang]"); if (lg) { localStorage.setItem("sc_lang", lg.dataset.lang); return location.reload(); }
     const lf = el.closest("[data-lform]"); if (lf) { LI = {...LI, form: lf.dataset.lform === "1", edita: null}; return render(true); }
@@ -549,7 +657,7 @@
   $("q").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.value.trim().startsWith("?")) { pergunta(e.target.value.trim().slice(1)); e.target.value = ""; V.q = ""; } });
   $("q").addEventListener("input", e => { if (e.target.value.startsWith("?")) return; V.q = e.target.value.trim().toLowerCase(); if (rota() !== "projects") location.hash = "projects"; else render(true); });
   addEventListener("keydown", e => {
-    if (e.key === "Escape") { fecha(); if (sel.size) { sel.clear(); render(true); } }
+    if (e.key === "Escape") { fecha(); $("pjVis")?.classList.remove("cheia"); if (sel.size) { sel.clear(); render(true); } }
     if (e.key === "k" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $("q").focus(); }
   });
 
@@ -582,7 +690,7 @@
       const r = await P.api("/api/novo", JSON.stringify({titulo: $("npNome").value.trim()}));
       const erros = npF.length ? await P.enviar(r.g, r.n, npF, (f, n) => { $("npRes").textContent = t("np.sending", {f, n}); }) : [];
       if (erros.length) alert(erros.slice(0, 8).join("\n"));
-      location.href = `projeto.html?g=${encodeURIComponent(r.g)}&n=${encodeURIComponent(r.n)}`;
+      $("np").close(); location.hash = `project?g=${encodeURIComponent(r.g)}&n=${encodeURIComponent(r.n)}`;
     } catch (x) { alert(x.message); $("npCanc").disabled = false; npAtualiza(); }
   };
   const temArq = e => e.dataTransfer && [...e.dataTransfer.types].includes("Files");
