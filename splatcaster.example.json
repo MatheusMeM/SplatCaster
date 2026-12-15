@@ -8,5 +8,66 @@
  "path_extra": [],
  "catalog": "C:\\SplatCaster\\catalog.json",
  "estudos": "D:\\Studies",
- "midias": []
+ "midias": [],
+ "gpu_wrap": [],
+ "scripts": {
+  "any4d": {
+   "passos": [
+    [
+     "C:\\SplatCaster\\envs\\any4d\\Scripts\\python.exe",
+     "C:\\SplatCaster\\any4d_fx\\any4d_exporta.py",
+     "{input}",
+     "0",
+     "17",
+     "2",
+     "{saida}\\any4d.npz",
+     "--ref",
+     "0"
+    ],
+    [
+     "C:\\SplatCaster\\envs\\any4d\\Scripts\\python.exe",
+     "C:\\SplatCaster\\any4d_fx\\any4d_para_html.py",
+     "{saida}\\any4d.html",
+     "{saida}\\any4d.npz"
+    ]
+   ],
+   "cwd": "C:\\SplatCaster\\repos\\Any4D",
+   "gpu": [
+    1
+   ],
+   "resultado": {
+    "html": "any4d.html"
+   }
+  },
+  "4dgs": {
+   "passos": [
+    [
+     "C:\\tools\\colmap\\bin\\colmap.exe",
+     "model_converter",
+     "--input_path",
+     "{dataset}\\sparse\\0",
+     "--output_path",
+     "{saida}",
+     "--output_type",
+     "TXT"
+    ],
+    [
+     "C:\\SplatCaster\\envs\\gsplat\\Scripts\\python.exe",
+     "C:\\SplatCaster\\scripts\\train_4dgs.py",
+     "{saida}",
+     "{dataset}\\images",
+     "{saida}\\4dgs",
+     "--iter",
+     "7000"
+    ]
+   ],
+   "gpu": [
+    2
+   ],
+   "precisa_colmap": true,
+   "resultado": {
+    "ply": "4dgs\\canonico.ply"
+   }
+  }
+ }
 }

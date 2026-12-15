@@ -309,5 +309,7 @@
  "pj.open": "Abrir {t}",
  "pj.queued": "na fila",
  "m.modelph": "Liste os modelos ou digite o nome do modelo",
- "pj.folder": "Abrir pasta"
+ "pj.folder": "Abrir pasta",
+ "pj.noscript": "script não configurado nesta máquina: veja Métodos",
+ "m.noscript": "script não configurado"
 }

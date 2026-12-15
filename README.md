@@ -47,6 +47,8 @@ python -m pip install pillow pillow-heif numpy scipy markdown pystray
    | `vram_job_mb` | VRAM a training job needs, for the warning (optional, default 6000) |
    | `licoes`, `papers` | Lesson and paper lists (optional, default `<root>/licoes.json`, `<root>/papers.json`) |
    | `papers_busca` | arXiv query for "Find new" (optional, default `abs:"gaussian splatting"`) |
+   | `scripts` | Other methods the queue can run, such as Any4D or 4DGS (optional). Each entry has `passos` (commands, run in order; `{input}` = the scene photos, `{dataset}` = its COLMAP, `{saida}` = the run folder), `cwd`, `gpu` (numbers of the steps that use the GPU), `precisa_colmap` and `resultado` (`{"ply": ...}` or `{"html": ...}`, relative to the run folder). A preset with `"script": "<name>"` runs it. Presets name a script only: the commands stay in this file, because the panel can save presets over the network. |
+   | `gpu_wrap` | Command put before every GPU step, for a GPU lock shared with other tools (optional) |
 
    To keep the file elsewhere, set the environment variable `SPLATCASTER_CONFIG` to its path.
 2. Copy `presets.example.json` to `<root>/presets.json` if you want to edit presets. Without it, the example presets are used.

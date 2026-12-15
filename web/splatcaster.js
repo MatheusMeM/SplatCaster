@@ -229,8 +229,8 @@
     const L = PR.presets || [];
     const met = p => {
       const c = p.colmap || {}, ex = c.extractor || {}, gpu = ex["FeatureExtraction.use_gpu"] || (c.matcher_flags || {})["FeatureMatching.use_gpu"];
-      const falta = (PR.faltando || {})[p.nome] || [];
-      const pills = [gpu ? `<span class="pill ex">${t("m.gpu")}</span>` : "", falta.length ? `<span class="pill no">${t("m.missing")}</span>` : "", p.nome === "baseline" ? `<span class="pill ok">${t("m.default")}</span>` : ""].join("");
+      const falta = [...((PR.faltando || {})[p.nome] || []), ...((PR.sem_script || {})[p.nome] || [])];
+      const pills = [gpu ? `<span class="pill ex">${t("m.gpu")}</span>` : "", falta.length ? `<span class="pill no" title="${esc(falta.join("\n"))}">${t(PR.sem_script?.[p.nome] ? "m.noscript" : "m.missing")}</span>` : "", p.nome === "baseline" ? `<span class="pill ok">${t("m.default")}</span>` : ""].join("");
       const ft = [ex["FeatureExtraction.type"] || (Object.keys(ex).length ? "SIFT+" : "SIFT"), c.reusa_db ? t("m.reuses") : "", p.lfs?.iters ? `${fmt(p.lfs.iters)} it` : ""].filter(Boolean);
       return `<div class="met ${p.nome === "baseline" ? "pad" : ""}"><div class="h"><b>${esc(p.nome)}</b>${pills}</div><div class="ev2">${esc(p.descricao || "")}</div><div class="ft">${ft.map(x => `<span>${esc(x)}</span>`).join("")}</div></div>`;
     };
@@ -377,7 +377,7 @@
   function escolha(s) {  // the model chooser: the default recipe or a method (preset) from Methods
     const ok = (s.frames ?? 0) >= 3, livre2 = !busy(s) && !jobs(s).length;
     const ops = [{k: "", nome: t("pj.recipe"), d: s.sfm === "ok" ? "LichtFeld" : "COLMAP + LichtFeld"},
-      ...(PR?.presets || []).map(p => ({k: p.nome, nome: p.nome, d: PR.faltando?.[p.nome]?.length ? t("pj.missing") : p.descricao || "", off: !!PR.faltando?.[p.nome]?.length}))];
+      ...(PR?.presets || []).map(p => ({k: p.nome, nome: p.nome, d: PR.sem_script?.[p.nome] ? t("pj.noscript") : PR.faltando?.[p.nome]?.length ? t("pj.missing") : p.descricao || "", off: !!(PR.faltando?.[p.nome]?.length || PR.sem_script?.[p.nome])}))];
     if (!ops.some(o => o.k === PJ.mod && !o.off)) PJ.mod = "";
     return `<div class="escolha">${ops.map(o => `<button class="pjo ${o.k === PJ.mod ? "on" : ""}" data-mod="${esc(o.k)}" ${o.off ? "disabled" : ""}><b>${esc(o.nome)}</b><small title="${esc(o.d)}">${esc(o.d)}</small></button>`).join("")}</div>
       <button class="b p" data-rodar ${ok && livre2 ? "" : "disabled"}>${ic("mais")}${t("pj.run")}</button>${!ok ? `<p class="sub">${t("pj.need3")}</p>` : !livre2 ? `<p class="sub">${t("pj.busy")}</p>` : ""}`;

@@ -359,7 +359,7 @@ body.arrastando .main{outline:2px dashed var(--pri);outline-offset:-8px}
 .pjo.on{border-color:var(--pri);background:var(--tpri)}
 .pjo b{display:block;font-size:13.5px;font-weight:600}
 .pjo small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--label);font:500 11px/1.35 var(--mono);margin-top:4px}
-.pjd{width:680px;max-width:calc(100vw - 24px)} .pjd .escolha{max-width:none;margin:6px 0 14px}
+.pjd{width:680px;max-width:calc(100vw - 24px)} .pjd .escolha{max-width:none;max-height:min(62vh,560px);margin:6px 0 14px}
 .pjd>.b{align-self:flex-start}
 .pj .trs{display:flex;flex-direction:column;padding:14px;min-height:0;min-width:0}
 .pj .trs .cab{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}

@@ -309,5 +309,7 @@
  "pj.open": "Open {t}",
  "pj.queued": "queued",
  "m.modelph": "List models, or type the model name",
- "pj.folder": "Open folder"
+ "pj.folder": "Open folder",
+ "pj.noscript": "script not set up on this machine: see Methods",
+ "m.noscript": "script not set up"
 }

@@ -115,5 +115,15 @@
    ],
    "iters": 30000
   }
+ },
+ {
+  "nome": "any4d",
+  "descricao": "Any4D: 4D scene (animated point cloud) from the first 9 photos, step 2; opens in the Any4D player",
+  "script": "any4d"
+ },
+ {
+  "nome": "4dgs",
+  "descricao": "4DGS (gsplat + deformation) on the scene's COLMAP, 7000 iterations; the panel shows the canonical splat",
+  "script": "4dgs"
  }
 ]

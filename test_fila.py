@@ -182,6 +182,13 @@ try:
     D.fila_gravar([])
 
     # presets: nome vira pasta, só a-z0-9_
+    # preset de script: sem o script no splatcaster.json não entra na fila; com ele, não espera o COLMAP da cena
+    PRESETS += [dict(nome="p_a4d", script="a4d_t"), dict(nome="p_nada", script="nao_configurado")]
+    R.CFG["scripts"] = {"a4d_t": {"passos": [[sys.executable, "-c", "1"]], "resultado": {"html": "x.html"}}}
+    assert "nao_configurado" in erro(D.enfileirar_teste, "tst", "cena_u", "p_nada")
+    assert not D.usa_colmap_da_cena(R.preset("p_a4d")) and D.usa_colmap_da_cena(R.preset("p_lfs"))
+    D.enfileirar_teste("tst", "cena_u", "p_a4d")
+    assert any(j.get("preset") == "p_a4d" for j in D.fila_ler())
     D.R.PRESETS = TMP / "presets.json"
     assert "nome inválido" in erro(D.salvar_presets, [dict(nome="..\\x")], tipo=ValueError)
     assert "padrão" in erro(D.salvar_presets, [dict(nome="a", padrao=True), dict(nome="b", padrao=True)], tipo=ValueError)

@@ -119,11 +119,11 @@ def save_state(scene, **kv):
 NW = subprocess.CREATE_NO_WINDOW  # runner desacoplado do painel não tem console: sem isso cada colmap.exe abriria uma janela
 
 
-def run(cmd, log, timeout=None):
+def run(cmd, log, timeout=None, cwd=None):
     with open(log, "a", encoding="utf8", errors="replace") as f:
         f.write(f"\n$ {' '.join(map(str, cmd))}\n")
         f.flush()
-        return subprocess.run(list(map(str, cmd)), stdout=f, stderr=subprocess.STDOUT, timeout=timeout, creationflags=NW).returncode
+        return subprocess.run(list(map(str, cmd)), stdout=f, stderr=subprocess.STDOUT, timeout=timeout, creationflags=NW, cwd=cwd).returncode
 
 
 def probe_duration(path):
@@ -479,6 +479,61 @@ def espera_gpu(d):
         time.sleep(10)
 
 
+def script_de(p):
+    """Preset que roda um script da máquina ("script": nome): os comandos ficam no splatcaster.json, chave "scripts",
+    nunca no presets.json (que o painel grava pela rede)."""
+    return (CFG.get("scripts") or {}).get(p.get("script")) if p.get("script") else None
+
+
+def script_faltando(p):
+    """O que falta na máquina para o preset de script rodar: o script no splatcaster.json, programas e arquivos dos passos."""
+    sc = script_de(p)
+    if not p.get("script"):
+        return []
+    if not sc:
+        return [f'scripts.{p["script"]} no splatcaster.json']
+    falta = []
+    for passo in (sc.get("passos") or []) + ([CFG.get("gpu_wrap") or []] if sc.get("gpu") else []):
+        for i, a in enumerate(map(str, passo)):
+            if "{" in a:
+                continue
+            if i == 0 and not Path(a).is_absolute():
+                ok = shutil.which(a)
+            else:
+                ok = not Path(a).is_absolute() or Path(a).exists()
+            if not ok:
+                falta.append(a)
+    if sc.get("cwd") and not Path(sc["cwd"]).is_dir():
+        falta.append(sc["cwd"])
+    return sorted(set(falta)) if sc.get("passos") else [f'scripts.{p["script"]}.passos no splatcaster.json']
+
+
+def teste_script(scene, r, p):
+    """Passos em sequência sobre as fotos ou o COLMAP da cena, saída em runs\\<preset>.
+    {input} fotos da cena, {dataset} COLMAP da cena, {saida} a pasta da rodada.
+    O resultado entra no painel pelo state.json: "ply" (splat) ou "html" (Any4D e outros players)."""
+    base, bd, d, sc = state(scene), sdir(scene), sdir(r), script_de(p)
+    if falta := script_faltando(p):
+        return save_state(r, train_status="fail", train_error="falta na máquina: " + ", ".join(falta))
+    if sc.get("precisa_colmap") and (base.get("sfm_status") != "ok" or not (bd / "dataset").exists()):
+        return save_state(r, train_status="fail", train_error="a cena não tem COLMAP ok")
+    sub = dict(input=bd / "input", dataset=bd / "dataset", saida=d)
+    troca = lambda a: re.sub(r"\{(input|dataset|saida)\}", lambda m: str(sub[m[1]]), str(a))  # noqa: E731
+    wrap = [troca(a) for a in CFG.get("gpu_wrap") or []]  # ex.: trava de GPU compartilhada com outros scripts
+    gpu = sc.get("gpu") or []  # números (a partir de 1) dos passos que usam a GPU
+    t0, log = time.time(), d / "train.log"
+    if gpu:
+        espera_gpu(d)
+    for k, passo in enumerate(sc["passos"], 1):
+        rc = run((wrap if k in gpu else []) + [troca(a) for a in passo], log, cwd=sc.get("cwd"))
+        if rc:
+            return save_state(r, train_status="fail", train_error=f"passo {k} saiu com código {rc}; veja train.log")
+    res = {k: str(d / v) for k, v in (sc.get("resultado") or {}).items() if (d / v).is_file()}
+    if not res:
+        return save_state(r, train_status="fail", train_error="os passos terminaram sem o arquivo de resultado")
+    save_state(r, train_status="ok", train_s=round(time.time() - t0), **res)
+
+
 def teste(scene, nome):
     """Cena × preset em <cena>\\runs\\<preset>, com o mesmo layout de uma cena. O resultado da cena não é tocado."""
     p, base, bd = preset(nome), state(scene), sdir(scene)
@@ -487,6 +542,8 @@ def teste(scene, nome):
     if (d / "state.json").exists():
         raise RuntimeError(f"a rodada {nome} já existe; apague {d} para repetir")
     save_state(r, preset=nome, frames=base.get("frames"), inicio=time.strftime("%Y-%m-%d %H:%M"))
+    if p.get("script"):
+        return teste_script(scene, r, p)
     col = p.get("colmap")  # {} = COLMAP de sempre, refeito na rodada; ausente = treina sobre o da cena
     if col is not None:
         retoma = bool(col.get("reusa_db"))  # mapper sobre as features e os pares que a cena já tem

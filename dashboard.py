@@ -97,6 +97,9 @@ def splats_cena(sc, st, padrao=None):
                            f"preset {rs['preset']}" if rs.get("preset") else "pasta runs")
             if v:
                 out.append(v | dict(base=str(base_run(r, padrao or R.sdir(sc)))))
+        if rs.get("html") and (h := Path(rs["html"])).is_file():
+            out.append(dict(id=r.name, gerador=f"preset {rs['preset']}" if rs.get("preset") else "pasta runs", psnr=None, nota=h.name,
+                            html=f"/file?p={quote(str(h))}&t={int(h.stat().st_mtime)}", mb=max(1, round(h.stat().st_size / 2**20)), t=h.stat().st_mtime))
     return [v for v in out if v]
 
 
@@ -631,6 +634,11 @@ def colmap_vem(group, name):
         (not st.get("sfm_status") and (R.sdir(sc) / "sfm.log").exists())
 
 
+def usa_colmap_da_cena(p):
+    """Preset sem "colmap" treina sobre o COLMAP da cena; preset de script só quando o script pede (Any4D lê as fotos)."""
+    return "colmap" not in p and (not p.get("script") or bool((R.script_de(p) or {}).get("precisa_colmap")))
+
+
 def enfileirar_teste(group, name, nome):
     sc, st = scene(group, name), R.state(scene(group, name))
     p = R.preset(nome)
@@ -642,8 +650,10 @@ def enfileirar_teste(group, name, nome):
         raise RuntimeError(f"a rodada {nome} desta cena já existe; apague runs\\{nome} para repetir")
     if any(j["etapa"] == "teste" and j.get("preset") == nome for j in job_por_cena().get((group, name), [])):
         raise RuntimeError(f"{nome} desta cena já está na fila")
+    if falta := R.script_faltando(p):
+        raise RuntimeError("este preset roda um script que falta nesta máquina: " + ", ".join(falta))
     col = p.get("colmap")
-    if col is None and st.get("sfm_status") != "ok" and not colmap_vem(group, name):
+    if usa_colmap_da_cena(p) and st.get("sfm_status") != "ok" and not colmap_vem(group, name):
         raise RuntimeError("este preset treina sobre o COLMAP da cena, que não deu ok")
     if col and col.get("reusa_db"):
         if not (R.sdir(sc) / "distorted" / "db.db").exists():
@@ -813,7 +823,7 @@ def concluir(j):
     k = ETAPAS[j["etapa"]]
     st = R.state(rodada_de(j))
     ok = st.get(f"{k}_status") == "ok"
-    erro = st.get("sfm_error") if st.get("sfm_status") != "ok" else st.get(f"{k}_error")
+    erro = st.get("sfm_error") if st.get("sfm_status") == "fail" else st.get(f"{k}_error") or st.get("sfm_error")
     j.update(status="ok" if ok else "falhou", fim=time.time(), erro=None if ok else (erro or "terminou sem resultado"),
              psnr=st.get("psnr"))
     _sizes[0] = 0
@@ -933,7 +943,7 @@ def fila_passo():
                 if not motivo and etapa == "teste":
                     if falta := onnx_faltando(prox["preset"]):
                         motivo = f"aguardando download dos modelos ONNX ({', '.join(falta)})"
-                    elif "colmap" not in R.preset(prox["preset"]) and st.get("sfm_status") != "ok" and colmap_vem(prox["g"], prox["n"]):
+                    elif usa_colmap_da_cena(R.preset(prox["preset"])) and st.get("sfm_status") != "ok" and colmap_vem(prox["g"], prox["n"]):
                         motivo = "esperando o COLMAP desta cena"
                 if not motivo and (m := ocupada(prox["g"], prox["n"])):
                     motivo = f"esperando a cena liberar ({m})"
@@ -1455,6 +1465,7 @@ class H(SimpleHTTPRequestHandler):
                 return self.send_json(tags_ler())
             if u.path == "/api/presets":
                 return self.send_json(dict(presets=R.presets(), faltando={p["nome"]: onnx_faltando(p["nome"]) for p in R.presets()},
+                                           sem_script={p["nome"]: f for p in R.presets() if (f := R.script_faltando(p))},
                                            baixando=_baixando))
             if u.path == "/api/agora":  # barra de status do app: GPU, processos e fila (cache de 8 s em plano.agora)
                 jobs = fila_ler()
