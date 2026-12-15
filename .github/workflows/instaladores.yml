@@ -1,5 +1,5 @@
-# Instaladores de Windows e Mac. Roda à mão (Actions > Run workflow) ou numa tag v*; o arquivo sai como artefato, sem publicar release.
-name: instaladores
+# Instalador do Windows. Roda à mão (Actions > Run workflow) ou numa tag v*; o arquivo sai como artefato, sem publicar release.
+name: instalador
 on:
   workflow_dispatch:
   push:
@@ -8,11 +8,7 @@ permissions:
   contents: read
 jobs:
   build:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: windows-latest
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: "false"
       PYTHONIOENCODING: utf-8
@@ -34,8 +30,6 @@ jobs:
         working-directory: app
       - uses: actions/upload-artifact@v4
         with:
-          name: SplatCaster-${{ runner.os }}
-          path: |
-            app/dist/*.exe
-            app/dist/*.dmg
+          name: SplatCaster-windows
+          path: app/dist/*.exe
           if-no-files-found: error

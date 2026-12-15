@@ -1,6 +1,6 @@
 # SplatCaster
 
-A local app for Gaussian Splatting on one computer with one GPU, for Windows and macOS (Apple Silicon).
+A local app for Gaussian Splatting on one Windows computer with one GPU.
 Drop photos or a video, and SplatCaster queues camera poses (COLMAP) and training (LichtFeld Studio or Brush), shows progress, and opens the result in its viewer.
 
 The server listens only on `127.0.0.1`. There are no accounts and no cloud services.
@@ -18,7 +18,7 @@ The server enforces three rules: one GPU job at a time, COLMAP SIFT runs on the 
 
 ## Install the app
 
-The installer (`.exe` for Windows, `.dmg` for macOS) contains the window, its own Python and the server. Nothing else has to be installed first.
+The Windows installer (`.exe`) contains the window, its own Python and the server. Nothing else has to be installed first.
 On the first run, one screen shows what is missing, with license and size, and one button downloads it from the official sources:
 
 - COLMAP (BSD-3-Clause) and ffmpeg (LGPL), from conda-forge.
@@ -35,11 +35,11 @@ npm install
 npm run instalador
 ```
 
-`prepara.mjs` downloads the portable Python and micromamba for the current system and checks their SHA-256. The result is in `app/dist`. Each system builds its own installer; `.github/workflows/instaladores.yml` builds both. `npm start` opens the app from the repository with the Python on `PATH`.
+`prepara.mjs` downloads the portable Python and micromamba for the current system and checks their SHA-256. The result is in `app/dist`. `.github/workflows/instaladores.yml` builds it on GitHub. `npm start` opens the app from the repository with the Python on `PATH`.
 
 ## Requirements to run from the repository
 
-- Windows 10 or 11, or macOS on Apple Silicon. LichtFeld Studio needs Windows and an NVIDIA GPU.
+- Windows 10 or 11. LichtFeld Studio needs an NVIDIA GPU.
 - Python 3.12 or later with `pillow`, `pillow-heif`, `numpy`, `scipy`, `markdown` and, for the tray app, `pystray`.
 - [COLMAP](https://github.com/colmap/colmap) (poses).
 - [LichtFeld Studio](https://github.com/MrNeRF/LichtFeld-Studio) or [Brush](https://github.com/ArthurBrussee/brush) (training). COLMAP and Brush can also be installed from **Methods**; COLMAP then needs `micromamba` on `PATH`.
@@ -161,7 +161,7 @@ Work in progress. There are still bugs to fix. Not yet verified end to end:
 - An Any4D or 4DGS job started from the panel and followed to its end (both were run from the command line).
 - The chat with a real model from OpenAI, Google or Anthropic (tested only with a fake server and fake keys).
 - A second machine: the app has run on one PC only.
-- macOS: the code and the build are written, but nothing has run on a Mac.
+- macOS: the code has branches for it, but there is no build and nothing has run on a Mac.
 
 ## Not built yet
 
@@ -170,4 +170,4 @@ Work in progress. There are still bugs to fix. Not yet verified end to end:
 
 ## License
 
-No license yet. All rights reserved until one is added.
+GPL-3.0, see `LICENSE`. The libraries and fonts in `web/vendor` keep their own licenses, next to them. The engines that the app downloads keep theirs, shown before the download.

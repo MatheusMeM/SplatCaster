@@ -5,6 +5,7 @@
   "description": "Photos and videos to point clouds and Gaussian splats",
   "author": "Feitiçaria Industrial",
   "repository": "github:MatheusMeM/SplatCaster",
+  "license": "GPL-3.0-only",
   "private": true,
   "main": "main.js",
   "scripts": {
@@ -21,11 +22,11 @@
     "artifactName": "SplatCaster-${version}-${os}-${arch}.${ext}",
     "files": ["main.js", "icon.png"],
     "extraResources": [
-      {"from": "..", "to": "servidor", "filter": ["*.py", "!test_*.py", "*.example.json", "web/**/*", "plugins/**/*", "!**/__pycache__/**"]},
+      {"from": "..", "to": "servidor", "filter": ["LICENSE", "*.py", "!test_*.py", "*.example.json", "web/**/*", "plugins/**/*", "!**/__pycache__/**"]},
       {"from": "recursos/${os}-${arch}", "to": "."}
     ],
     "win": {"target": ["nsis"], "icon": "icon.png"},
-    "nsis": {"oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true, "deleteAppDataOnUninstall": false},
+    "nsis": {"license": "../LICENSE", "oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true, "deleteAppDataOnUninstall": false},
     "mac": {"target": ["dmg"], "icon": "icon.png", "category": "public.app-category.graphics-design", "identity": "-"}
   }
 }
