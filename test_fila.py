@@ -192,6 +192,7 @@ try:
     D.R.PRESETS = TMP / "presets.json"
     assert "nome inválido" in erro(D.salvar_presets, [dict(nome="..\\x")], tipo=ValueError)
     assert "padrão" in erro(D.salvar_presets, [dict(nome="a", padrao=True), dict(nome="b", padrao=True)], tipo=ValueError)
+    assert "script" in erro(D.salvar_presets, [dict(nome="a", script="x", padrao=True)], tipo=ValueError)
     D.salvar_presets([dict(nome="a", padrao=True)])
     assert json.loads((TMP / "presets.json").read_text(encoding="utf8"))[0]["padrao"] is True
     print("test_fila: ok")

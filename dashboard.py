@@ -1357,6 +1357,8 @@ def salvar_presets(lista):
             raise ValueError(f"{p['nome']}: colmap e lfs são objetos")
         if lfs and not all(isinstance(f, str) for f in lfs.get("flags") or []):
             raise ValueError(f"{p['nome']}: lfs.flags é lista de textos")
+    if any(p.get("padrao") and p.get("script") for p in lista):
+        raise ValueError("preset de script não pode ser o padrão: o padrão vale para o COLMAP e o LichtFeld das cenas")
     if sum(bool(p.get("padrao")) for p in lista) > 1:
         raise ValueError("só um preset pode ser o padrão")
     if R.PRESETS.exists():
