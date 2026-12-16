@@ -403,6 +403,7 @@ function medeClique(e) {
 const medGeo = new THREE.BufferGeometry(), medLinha = new THREE.Line(medGeo, new THREE.LineBasicMaterial({ color: 0xffd25e, depthTest: false }));
 const medBolas = [0, 1].map(() => new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffd25e, depthTest: false })));
 medLinha.renderOrder = medBolas[0].renderOrder = medBolas[1].renderOrder = 9; overlay.add(medLinha, ...medBolas);
+medLinha.visible = medBolas[0].visible = medBolas[1].visible = false;  // só aparecem ao medir; sem isto nascem como esferas de raio 1 na origem da cena
 let medindo = false; const medPts = [];
 const medDesenha = () => { medGeo.setFromPoints(medPts); medBolas.forEach((b, i) => { b.visible = medindo && !!medPts[i]; if (medPts[i]) { b.position.copy(medPts[i]); b.scale.setScalar(R * .006); } }); medLinha.visible = medindo; };
 const chaveEsc = `escala:${g}/${n}/${ver?.id || ""}`; // por versão: cada versão pode vir de outro COLMAP (outra escala)
