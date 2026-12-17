@@ -1,14 +1,15 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="en" data-rota="photos">
 <head>
 <meta charset="utf-8"><link rel="icon" href="icone.svg" type="image/svg+xml"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Projeto · SplatCaster</title>
-<link rel="stylesheet" href="fi.css"><link rel="stylesheet" href="app.css">
+<title>SplatCaster</title>
+<link rel="stylesheet" href="fi.css">
 <style>
+.wrap{max-width:none;padding:18px 22px 64px}.lbl{font:12px var(--sans);letter-spacing:0;text-transform:none}
 .pipe{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 16px}
 .step{background:var(--card);border:1px solid var(--l18);border-radius:8px;padding:16px 18px;display:flex;flex-direction:column;gap:10px;min-width:0;min-height:190px}
 .step.agora{border-color:rgba(168,224,94,.55);background:linear-gradient(var(--tpri),var(--tpri)),var(--card)}
-.step h2{margin:0;display:flex;gap:10px;align-items:center;font:500 11px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--label)}
+.step h2{margin:0;display:flex;gap:10px;align-items:center;font:500 13px/1 var(--sans);color:var(--body)}
 .step h2 i{font-style:normal;color:var(--dim)}
 .step.feito h2 i{color:var(--pri)}.step.agora h2{color:var(--pri)}.step.agora h2 i{color:var(--pri)}
 .big{font:500 32px/1 var(--display);letter-spacing:-.015em}
@@ -21,7 +22,7 @@ img.ev{width:100%;max-height:84px;object-fit:cover;border-radius:4px;display:blo
 .err{font-size:12px;color:var(--sec);overflow-wrap:anywhere}
 #banner{margin:0 0 16px}
 details.dicas{border:1px dashed var(--l30);border-radius:8px;padding:12px 16px;margin:0 0 16px}
-details.dicas summary{cursor:pointer;font:500 11px var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--label)}
+details.dicas summary{cursor:pointer;font:500 13px var(--sans);color:var(--body)}
 details.dicas summary:hover{color:var(--fg)}
 details.dicas ul{margin:12px 0 2px;padding-left:18px;color:var(--body);display:grid;gap:6px}
 details.dicas b{color:var(--fg);font-weight:600}
@@ -30,7 +31,8 @@ details.dicas b{color:var(--fg);font-weight:600}
 .grp .lbl{white-space:nowrap}
 input.pct{width:58px;padding:6px 8px}
 .sp{flex:1}
-#salvo{font:11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--label);min-width:80px;text-align:right}
+.guia{margin:0 0 16px;max-width:90ch;color:var(--body)}
+#salvo{font:12px var(--mono);color:var(--label);min-width:80px;text-align:right}
 #salvo.ok{color:var(--pri)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--t,170px),1fr));gap:8px;padding:16px 0 96px;user-select:none}
 .tile{position:relative;border-radius:4px;overflow:hidden;background:#080808;cursor:pointer;border:1px solid var(--l10);transition:border-color .15s var(--ease)}
@@ -43,7 +45,7 @@ input.pct{width:58px;padding:6px 8px}
 .tile .sh{width:32px;height:3px;border-radius:2px;background:rgba(247,245,235,.2);overflow:hidden;flex:none}
 .tile .sh i{display:block;height:100%;background:var(--pri)}
 .tile .sh.baixa i{background:var(--sec)}
-.tag{position:absolute;top:6px;left:6px;font:500 9px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;padding:4px 6px;border-radius:4px;background:#000;color:var(--fg)}
+.tag{position:absolute;top:6px;left:6px;font:500 11px/1 var(--mono);padding:4px 6px;border-radius:4px;background:#000;color:var(--fg)}
 .tag.fora{background:var(--sec);color:#000}
 .tag.nenc{border:1px solid var(--sec);color:var(--sec)}
 .tile .zoom{position:absolute;top:6px;right:6px;width:26px;height:26px;padding:0;display:grid;place-items:center;border-radius:4px;background:#000;color:var(--fg);border:1px solid var(--l30);opacity:0;font-size:13px;cursor:zoom-in}
@@ -51,7 +53,6 @@ input.pct{width:58px;padding:6px 8px}
 .tile .del{right:38px;cursor:pointer;color:var(--sec);font:500 10px var(--mono)}
 .tile .del:hover{background:var(--sec);color:#000;border-color:var(--sec)}
 .tile.sel-on{outline:2px solid var(--pri);outline-offset:-2px}
-body.sel #toast{bottom:88px}
 .vazio{border:1px dashed var(--l35);border-radius:12px;padding:72px 20px;text-align:center;color:var(--body);margin:16px 0}
 .vazio strong{display:block;font:500 24px/1.1 var(--display);color:var(--fg);margin-bottom:8px}
 dialog#lb{border:0;padding:0;background:#000;color:var(--fg);width:100vw;height:100vh;max-width:none;max-height:none;margin:0}
@@ -69,44 +70,36 @@ dialog#lb::backdrop{background:#000}
 </head>
 <body>
 <div class="wrap">
-<header class="fi-head"><a href="./">← SplatCaster</a><span class="c">SplatCaster</span><span class="r" id="sub"></span></header>
-<section class="hero"><div><div class="eyebrow" id="eye">Projeto</div><h1 id="tit">…</h1><p><a class="btn sm" href="./#project" onclick="this.href+=location.search">← Página do projeto</a></p><p>Clique numa foto para selecionar; Shift+clique marca um intervalo. Com a seleção feita, use Tirar, Voltar ou Apagar do disco na barra de baixo (ou a tecla Delete). Depois rode o COLMAP e o LichtFeld.</p></div></section>
+<p class="guia" data-t="ph.guide"></p>
 <div class="pipe" id="pipe"></div>
 <div class="banner" id="banner"></div>
-<details class="dicas"><summary>Como escolher as fotos</summary><ul>
-<li><b>Tire as borradas.</b> Tremida e foco errado viram nuvem no splat. Ordene por nitidez e olhe as do começo; a barrinha mostra a nitidez em relação às outras fotos deste projeto.</li>
-<li><b>Tire as que mostram outro lugar</b> (o caminho até a cena, o chão, o céu puro) e as com gente ou carro passando em primeiro plano.</li>
-<li><b>Não tire demais.</b> O COLMAP precisa de sobreposição: cada ponto da cena tem que aparecer em 3 ou mais fotos. Buraco na sequência quebra o modelo em pedaços.</li>
-<li><b>Depois do COLMAP</b>, o filtro “não encaixaram” mostra as fotos que ficaram fora do modelo. Tirar essas não muda o splat; vale mais olhar por que não encaixaram e, se for um trecho inteiro, fotografar de novo.</li>
-<li>Registradas acima de 80% e PSNR acima de 20 são bons resultados. Abaixo de 50% registradas, o problema quase sempre está na captura, não na seleção.</li>
-</ul></details>
+<details class="dicas"><summary data-t="ph.tips"></summary><ul><li data-t="ph.tip1"></li><li data-t="ph.tip2"></li><li data-t="ph.tip3"></li><li data-t="ph.tip4"></li><li data-t="ph.tip5"></li></ul></details>
 <div class="tools" id="tools">
   <div class="chips" id="chips"></div>
-  <div class="grp"><select class="in" id="ord" aria-label="ordem"><option value="nome">ordem de captura</option><option value="nit">mais borradas primeiro</option></select></div>
-  <div class="grp"><button class="btn sm" id="tirarBorr">Tirar as</button><input class="in pct" type="number" id="pct" min="1" max="60" value="10" aria-label="porcentagem"><span class="lbl">% mais borradas</span></div>
-  <div class="grp"><button class="btn sm" id="tirarNenc" hidden>Tirar as que não encaixaram</button><button class="btn sm ghost" id="voltar">Voltar todas</button><button class="btn sm ghost warn" id="apagaSet" hidden></button></div>
-  <div class="grp"><span class="lbl">tamanho</span><input type="range" id="tam" min="110" max="340" value="170" aria-label="tamanho das miniaturas"></div>
-  <div class="grp"><button class="btn sm" id="add3" hidden>+ Adicionar fotos</button></div>
+  <div class="grp"><select class="in" id="ord" data-ta="ph.order"><option value="nome" data-t="ph.byname"></option><option value="nit" data-t="ph.byblur"></option></select></div>
+  <div class="grp"><button class="btn sm" id="tirarBorr" data-t="ph.outblur"></button><input class="in pct" type="number" id="pct" min="1" max="60" value="10" data-ta="ph.pct"><span class="lbl" data-t="ph.pctblur"></span></div>
+  <div class="grp"><button class="btn sm" id="tirarNenc" hidden data-t="ph.outnenc"></button><button class="btn sm ghost" id="voltar" data-t="ph.allin"></button><button class="btn sm ghost warn" id="apagaSet" hidden></button></div>
+  <div class="grp"><span class="lbl" data-t="ph.size"></span><input type="range" id="tam" min="110" max="340" value="170" data-ta="ph.thumbsize"></div>
+  <div class="grp"><button class="btn sm" id="add3" hidden data-t="ph.add"></button></div>
   <span class="sp"></span><span id="salvo"></span>
 </div>
 <div id="grade"></div>
 </div>
-<div id="drop"><div><strong>Solte para adicionar</strong><span class="lbl">as fotos entram neste projeto</span></div></div>
+<div id="drop"><div><strong data-t="ph.drop"></strong><span class="lbl" data-t="ph.drop2"></span></div></div>
 <div class="flut" id="up" style="flex-direction:column;align-items:stretch;gap:0"><span class="v" id="upTxt"></span><div class="bar"><i id="upBar" style="width:0"></i></div></div>
-<div class="selbar" id="sb"><span class="n" id="sbN"></span><button class="btn sm ghost" id="sbTodas">Todas deste filtro</button><button class="btn sm ghost" id="sbLimpa">Limpar</button>
-<button class="btn sm" id="sbTira">Tirar</button><button class="btn sm" id="sbVolta">Voltar</button><button class="btn sm warn" id="sbDel">Apagar do disco</button></div>
-<div class="flut" id="toast"><span id="toastTxt"></span><button class="lnk" id="desfazer">desfazer</button></div>
+<div class="selbar" id="sb"><span class="n" id="sbN"></span><button class="btn sm ghost" id="sbTodas" data-t="ph.selall"></button><button class="btn sm ghost" id="sbLimpa" data-t="ph.clear"></button>
+<button class="btn sm" id="sbTira" data-t="ph.out1"></button><button class="btn sm" id="sbVolta" data-t="ph.in1"></button><button class="btn sm warn" id="sbDel" data-t="ph.del"></button></div>
+<div class="flut" id="toast"><span id="toastTxt"></span><button class="lnk" id="desfazer" data-t="ph.undo"></button></div>
 <input type="file" id="arq" multiple accept="image/*,.heic,.heif" hidden>
 <dialog id="lb"><div class="wrapL"><img id="lbImg" alt=""><div class="info"><b id="lbNome"></b><span class="lbl" id="lbEst"></span><span class="sp"></span>
-<span class="lbl">← → navegar · X ou espaço tira/volta · Delete apaga · Esc fecha</span><button class="btn" id="lbTog"></button><button class="btn ghost warn" id="lbDel" title="apaga o arquivo (Delete)">Apagar do disco</button><button class="btn ghost" id="lbFechar">Fechar</button></div></div></dialog>
-<script src="comum.js"></script><script src="app.js"></script>
+<span class="lbl" data-t="ph.lbkeys"></span><button class="btn" id="lbTog"></button><button class="btn ghost warn" id="lbDel" data-t="ph.del"></button><button class="btn ghost" id="lbFechar" data-t="ph.close"></button></div></div></dialog>
+<script src="quadro.js"></script><script src="comum.js"></script>
 <script>
 let spV={}; try{ spV=JSON.parse(localStorage.getItem("ix_versao")||"{}"); }catch(e){}
 const spK=s=>s.group+"/"+s.name, spEsc=s=>{const vs=s.versoes||[];return vs.find(x=>x.id===spV[spK(s)])||vs.find(x=>x.id===s.padrao)||vs[0];};
 document.addEventListener("change",e=>{ if(e.target.id!=="spSel") return; const S=D&&D.cena; if(!S) return;
   spV[spK(S)]=e.target.value; try{localStorage.setItem("ix_versao",JSON.stringify(spV));}catch(x){} pipe(); });
 
-const gv=Painel.gaveta();
 const P=Painel, esc=P.esc, $=id=>document.getElementById(id);
 const qs=new URLSearchParams(location.search), G=qs.get("g"), N=qs.get("n");
 const base=`g=${encodeURIComponent(G)}&n=${encodeURIComponent(N)}`;
@@ -119,77 +112,78 @@ const med=()=>{const v=D.itens.map(i=>i.nitidez).filter(x=>x!=null).sort((a,b)=>
 const borrada=(i,m)=>i.nitidez!=null&&i.nitidez<m*.35;
 const travada=()=>!!D.ocupada;
 
+// the same words as the rest of the app; the server speaks in status codes
+const ST={ok:"job.ok",rodando:"job.rodando",fail:"ph.partial",pendente:"pj.notrun",apagada:"ph.gone",na_fila:"job.na_fila",falhou:"job.falhou",cancelado:"job.cancelado"};
+const pill=s=>`<span class="st ${s}">${ST[s]?H(ST[s]):esc(s)}</span>`;
+const jobTxt=j=>`${T("step."+j.etapa)}${j.preset?" "+j.preset:""} · `+(j.status==="rodando"?`${T("job.rodando")} ${P.dur(Date.now()/1000-j.inicio)}`:`${T("job.na_fila")}${j.pos>1?` (${j.pos})`:""}${j.espera?` · ${j.espera}`:""}`);
+const qualidade=p=>H(p>=20?"ph.good":p>=15?"ph.fair":"ph.weak");
+
 function pipe(){
   const s=D.cena, j=s.job, n=D.itens.length, dentro=D.itens.filter(i=>!fora(i)).length, pct=s.registered!=null&&s.frames?Math.round(100*s.registered/s.frames):null;
   const fase=s.train==="ok"?4:s.sfm==="ok"?3:dentro>=3?2:1;
   const cls=k=>k<fase||(k===4&&s.train==="ok")?"feito":k===fase?"agora":"";
-  const jobDe=e=>(s.jobs||[]).filter(x=>x.etapa===e).map(x=>`<div class="job">${esc(P.jobTxt(x))} <button class="lnk" data-cancel="${x.id}">cancelar</button></div>`).join("");
+  const jobDe=e=>(s.jobs||[]).filter(x=>x.etapa===e).map(x=>`<div class="job">${esc(jobTxt(x))} <button class="lnk" data-cancel="${x.id}">${H("q.cancel")}</button></div>`).join("");
   const ocupadoOutro=!!j||travada();
-  const sfmBtn=s.sfm==="ok"||s.sfm==="fail"?"Rodar COLMAP de novo":"Rodar COLMAP";
+  const sfmBtn=s.sfm==="ok"||s.sfm==="fail"?H("ph.rerun"):H("ph.run");
   const depois=!(s.jobs||[]).some(x=>x.etapa==="lichtfeld")&&s.train!=="rodando"&&((s.jobs||[]).some(x=>x.etapa==="colmap")||s.sfm==="rodando");
-  const trBtn=depois?"Treinar depois do COLMAP":s.train==="ok"||s.train==="fail"?"Treinar de novo":"Treinar splat";
+  const trBtn=H(depois?"ph.trainafter":s.train==="ok"||s.train==="fail"?"ph.retrain":"ph.train");
   const q=`g=${encodeURIComponent(s.group)}&n=${encodeURIComponent(s.name)}`;
   $("pipe").innerHTML=`
-  <section class="step ${cls(1)}"><h2><i>1</i>Fotos</h2>
-    <div class="big">${dentro}<small>de ${n} entram</small></div>
-    <div class="v">${n-dentro} fora${dentro<3?" · precisa de 3 ou mais":""}</div>
-    <div class="acts">${D.aceita_fotos?`<button class="btn sm" id="add" ${travada()?"disabled":""}>+ Adicionar fotos</button>`:`<span class="lbl">imagens tiradas do vídeo 360</span>`}</div></section>
-  <section class="step ${cls(2)}"><h2><i>2</i>COLMAP</h2>
-    <div>${P.pill(s.sfm)}${s.sfm_s?` <span class="v">${P.dur(s.sfm_s)}</span>`:""}</div>
-    ${pct!=null?`<div class="v">${s.registered}/${s.frames} encaixadas · ${pct}% · ${s.points??"–"} pontos</div><div class="bar"><i class="${pct>=80?"":pct>=50?"med":"low"}" style="width:${pct}%"></i></div>`:""}
-    ${s.sfm==="fail"&&s.error?`<div class="err">${esc(s.error)}</div>`:""}${jobDe("colmap")}${s.sfm!=="pendente"?`<a class="v" href="/log?${q}" target="_blank">ver log do COLMAP</a>`:""}
-    <div class="acts"><button class="btn sm ${fase===2?"pri":""}" data-run="colmap" ${ocupadoOutro||dentro<3?"disabled":""}>${sfmBtn}</button><button class="btn sm ghost" data-run="tudo" ${ocupadoOutro||dentro<3?"disabled":""} title="COLMAP e, assim que terminar, o treino no LichtFeld">COLMAP + treinar</button>${s.sfm==="ok"?`<a class="btn sm ghost" href="viewer.html?${q}&m=colmap">Ver 3D</a>`:""}</div></section>
-  <section class="step ${cls(3)}"><h2><i>3</i>LichtFeld</h2>
-    <div>${P.pill(s.train)}${s.train_s?` <span class="v">${P.dur(s.train_s)}</span>`:""}</div>
-    ${s.train==="fail"&&s.error?`<div class="err">${esc(s.error)}</div>`:""}${jobDe("lichtfeld")}${jobDe("teste")}${s.train!=="pendente"?`<a class="v" href="/log?${q}&e=train" target="_blank">ver log do treino</a>`:""}
-    ${depois?`<div class="v">entra na fila e começa sozinho quando o COLMAP terminar</div>`:s.sfm!=="ok"?`<div class="v">libera quando o COLMAP der ok</div>`:s.fotos_alteradas?`<div class="v">as fotos mudaram; o treino usaria o COLMAP antigo</div>`:""}
+  <section class="step ${cls(1)}"><h2><i>1</i>${H("pj.s1")}</h2>
+    <div class="big">${dentro}<small>${H("ph.ofin",{n})}</small></div>
+    <div class="v">${H("pj.out",{n:n-dentro})}${dentro<3?" · "+H("pj.need3"):""}</div>
+    <div class="acts">${D.aceita_fotos?`<button class="btn sm" id="add" ${travada()?"disabled":""}>${H("ph.add")}</button>`:`<span class="lbl">${H("ph.from360")}</span>`}</div></section>
+  <section class="step ${cls(2)}"><h2><i>2</i>${H("pj.s2")} · COLMAP</h2>
+    <div>${pill(s.sfm)}${s.sfm_s?` <span class="v">${P.dur(s.sfm_s)}</span>`:""}</div>
+    ${pct!=null?`<div class="v">${H("ph.reg",{a:s.registered,b:s.frames,pct})}${s.points!=null?" · "+H("ph.points",{n:s.points}):""}</div><div class="bar"><i class="${pct>=80?"":pct>=50?"med":"low"}" style="width:${pct}%"></i></div>`:""}
+    ${s.sfm==="fail"&&s.error?`<div class="err">${esc(s.error)}</div>`:""}${jobDe("colmap")}${s.sfm!=="pendente"?`<a class="v" href="/log?${q}" target="_blank">${H("ph.logsfm")}</a>`:""}
+    <div class="acts"><button class="btn sm ${fase===2?"pri":""}" data-run="colmap" ${ocupadoOutro||dentro<3?"disabled":""}>${sfmBtn}</button><button class="btn sm ghost" data-run="tudo" ${ocupadoOutro||dentro<3?"disabled":""} title="${H("ph.bothhint")}">${H("sel.run")}</button>${s.sfm==="ok"?`<a class="btn sm ghost" href="./#viewer?${q}&m=colmap" target="_top">${H("pj.poses")}</a>`:""}</div></section>
+  <section class="step ${cls(3)}"><h2><i>3</i>${H("pj.s3")} · LichtFeld</h2>
+    <div>${pill(s.train)}${s.train_s?` <span class="v">${P.dur(s.train_s)}</span>`:""}</div>
+    ${s.train==="fail"&&s.error?`<div class="err">${esc(s.error)}</div>`:""}${jobDe("lichtfeld")}${jobDe("teste")}${s.train!=="pendente"?`<a class="v" href="/log?${q}&e=train" target="_blank">${H("ph.logtrain")}</a>`:""}
+    ${depois?`<div class="v">${H("ph.waits")}</div>`:s.sfm!=="ok"?`<div class="v">${H("ph.needsfm")}</div>`:s.fotos_alteradas?`<div class="v">${H("ph.oldsfm")}</div>`:""}
     <div class="acts"><button class="btn sm ${fase===3?"pri":""}" data-run="lichtfeld" ${!depois&&(ocupadoOutro||s.sfm!=="ok")?"disabled":""}>${trBtn}</button></div></section>
   <section class="step ${cls(4)}"><h2><i>4</i>Splat</h2>
-    ${(spEsc(s)?.psnr??s.psnr)!=null?`<div class="big">${(+(spEsc(s)?.psnr??s.psnr)).toFixed(1)}<small>PSNR · ${P.qualidade(spEsc(s)?.psnr??s.psnr)}</small></div>`:`<div class="v">ainda não treinado</div>`}
-    ${D.avaliacao&&s.ply?`<img class="ev" src="${D.avaliacao}" alt="render × foto real" title="avaliação: render × foto real">`:""}
-    ${(s.versoes||[]).length>1?`<select class="in" id="spSel" title="splat que o botão abre" style="width:100%;margin:8px 0 0">${s.versoes.map(x=>`<option value="${esc(x.id)}" ${x.id===spEsc(s).id?"selected":""}>${esc(x.id)} · ${x.mb} MB${x.psnr!=null?" · "+(+x.psnr).toFixed(1)+" dB":""}</option>`).join("")}</select>`:""}
-    <div class="acts">${spEsc(s)?`<a class="btn sm ${fase===4?"pri":""}" href="viewer.html?${q}&m=splat&v=${encodeURIComponent(spEsc(s).id)}&ply=${encodeURIComponent(spEsc(s).ply)}">Abrir splat${(s.versoes||[]).length>1?" "+esc(spEsc(s).id):""}</a>`:""}</div></section>`;
+    ${(spEsc(s)?.psnr??s.psnr)!=null?`<div class="big">${F(+(spEsc(s)?.psnr??s.psnr),1)}<small>dB PSNR · ${qualidade(spEsc(s)?.psnr??s.psnr)}</small></div>`:`<div class="v">${H("pj.notrun")}</div>`}
+    ${D.avaliacao&&s.ply?`<img class="ev" src="${D.avaliacao}" alt="${H("ph.eval")}" title="${H("ph.eval")}">`:""}
+    ${(s.versoes||[]).length>1?`<select class="in" id="spSel" aria-label="${H("ph.whichsplat")}" title="${H("ph.whichsplat")}" style="width:100%;margin:8px 0 0">${s.versoes.map(x=>`<option value="${esc(x.id)}" ${x.id===spEsc(s).id?"selected":""}>${esc(x.id)} · ${F(x.mb)} MB${x.psnr!=null?" · "+F(+x.psnr,1)+" dB":""}</option>`).join("")}</select>`:""}
+    <div class="acts">${spEsc(s)?`<a class="btn sm ${fase===4?"pri":""}" target="_top" href="./#viewer?${q}&m=splat&v=${encodeURIComponent(spEsc(s).id)}&ply=${encodeURIComponent(spEsc(s).ply)}">${H("ph.open")}${(s.versoes||[]).length>1?" "+esc(spEsc(s).id):""}</a>`:""}</div></section>`;
   const b=[];
-  if(travada()) b.push(`<span class="lbl">travado</span>Fotos travadas enquanto ${esc(D.ocupada)}. Dá para olhar; tirar e pôr só depois que terminar.`);
-  else if(s.fotos_alteradas) b.push(`<span class="lbl">fotos mudaram</span>Você mudou as fotos depois do último COLMAP. Rode o COLMAP de novo para a mudança valer no splat.`);
-  if(s.deleted) b.push(`Esta cena foi apagada em ${esc(s.deleted)}.`);
+  if(travada()) b.push(H("ph.locked",{x:D.ocupada}));
+  else if(s.fotos_alteradas) b.push(H("ph.changed"));
+  if(s.deleted) b.push(H("ph.deleted",{d:s.deleted}));
   $("banner").innerHTML=b.join(" · ");
   $("banner").className=b.length?"aviso":"";
-  $("tit").textContent=s.titulo||s.name;
-  $("sub").textContent=`${s.group} · ${s.kind==="pano"?"360":s.kind==="video"?"vídeo":"fotos"} · ${s.mb} MB`;
-  $("eye").textContent=s.verdict==="novo"?"Projeto novo":`Projeto · ${({apto:"captura boa",fraco:"captura média",reprovado:"captura difícil"})[s.verdict]||s.verdict} · ${(s.versoes||[]).length} splat${(s.versoes||[]).length===1?"":"s"}`;
-  document.title=`${s.titulo||s.name} · SplatCaster`;
 }
 
 function grade(force){
   const m=med(), temReg=D.itens.some(i=>i.encaixou!=null);
   const cont={todas:D.itens.length,entram:0,fora:0,nenc:0,borradas:0};
   for(const i of D.itens){ fora(i)?cont.fora++:cont.entram++; if(i.encaixou===false) cont.nenc++; if(borrada(i,m)) cont.borradas++; }
-  const nomes={todas:"todas",entram:"entram",fora:"fora",nenc:"não encaixaram",borradas:"borradas"};
+  const nomes={todas:"ph.f_all",entram:"ph.f_in",fora:"ph.f_out",nenc:"ph.f_nenc",borradas:"ph.f_blur"};
   if(!temReg&&filtro==="nenc") filtro="todas";
-  $("chips").innerHTML=Object.keys(nomes).filter(k=>k!=="nenc"||temReg).map(k=>`<button data-f="${k}" class="chip ${k===filtro?"on":""}">${nomes[k]}<b>${cont[k]}</b></button>`).join("");
+  $("chips").innerHTML=Object.keys(nomes).filter(k=>k!=="nenc"||temReg).map(k=>`<button data-f="${k}" class="chip ${k===filtro?"on":""}">${H(nomes[k])}<b>${cont[k]}</b></button>`).join("");
   $("tirarNenc").hidden=!temReg||!cont.nenc;
   [ "tirarBorr","tirarNenc","voltar","apagaSet" ].forEach(id=>$(id).disabled=travada());
   vis=D.itens.filter(i=>filtro==="todas"||(filtro==="entram"&&!fora(i))||(filtro==="fora"&&fora(i))||(filtro==="nenc"&&i.encaixou===false)||(filtro==="borradas"&&borrada(i,m)));
   if(ordem==="nit") vis=[...vis].sort((a,b)=>(a.nitidez??1e9)-(b.nitidez??1e9));
-  const SET={fora:"fora",nenc:"que não encaixaram",borradas:"borradas"};
-  $("apagaSet").hidden=!(filtro in SET)||!vis.length;
-  $("apagaSet").textContent=vis.length===1?`Apagar do disco a foto ${{fora:"que está fora",nenc:"que não encaixou",borradas:"borrada"}[filtro]||""}`:`Apagar do disco as ${vis.length} ${SET[filtro]||""}`;
+  $("apagaSet").hidden=!["fora","nenc","borradas"].includes(filtro)||!vis.length;
+  $("apagaSet").textContent=T("ph.delset",{n:vis.length});
   const novo=filtro+ordem+travada()+vis.map(i=>i.name+(fora(i)?1:0)+i.encaixou).join();
   if(novo===sig&&!force) return;
   sig=novo;
   if(!D.itens.length){
-    $("grade").innerHTML=D.aceita_fotos?`<div class="vazio"><strong>Arraste as fotos para cá</strong>pode ser a pasta inteira · JPG, PNG, HEIC, TIFF, WEBP<br><br><button class="btn pri" id="add2">Escolher fotos</button></div>`:`<div class="vazio">sem imagens</div>`;
+    $("grade").innerHTML=D.aceita_fotos?`<div class="vazio"><strong>${H("ph.empty")}</strong>${H("ph.empty2")}<br><br><button class="btn pri" id="add2">${H("ph.choose")}</button></div>`:`<div class="vazio">${H("ph.noimg")}</div>`;
     return;
   }
-  if(!vis.length){ $("grade").innerHTML=`<div class="vazio">nenhuma foto neste filtro</div>`; return; }
+  if(!vis.length){ $("grade").innerHTML=`<div class="vazio">${H("ph.nofilter")}</div>`; return; }
   $("grade").innerHTML=`<div class="grid">${vis.map((i,k)=>{
     const f=fora(i), r=i.nitidez!=null?Math.min(1,i.nitidez/(m*1.5)):0;
-    return `<div class="tile ${f?"fora":""} ${sel.has(i.name)?"sel-on":""}" data-k="${k}" title="${esc(i.name)} · clique seleciona · Shift+clique marca um intervalo · Delete apaga">
+    return `<div class="tile ${f?"fora":""} ${sel.has(i.name)?"sel-on":""}" data-k="${k}" title="${esc(i.name)} · ${H("ph.tilehint")}">
       <img src="/api/thumb_in?${base}&f=${encodeURIComponent(i.name)}&fora=${i.fora?1:0}" loading="lazy" alt="">
-      ${f?`<span class="tag fora">fora</span>`:i.encaixou===false?`<span class="tag nenc">não encaixou</span>`:""}
-      <span class="ck" aria-hidden="true"></span><button class="zoom" data-z="${k}" title="ver grande">⤢</button>
-      <div class="nm"><s>${esc(i.name)}</s><span class="sh ${borrada(i,m)?"baixa":""}" title="nitidez ${i.nitidez??"?"}"><i style="width:${Math.round(r*100)}%"></i></span></div></div>`;}).join("")}</div>`;
+      ${f?`<span class="tag fora">${H("ph.f_out")}</span>`:i.encaixou===false?`<span class="tag nenc">${H("ph.f_nenc")}</span>`:""}
+      <span class="ck" aria-hidden="true"></span><button class="zoom" data-z="${k}" title="${H("ph.zoom")}" aria-label="${H("ph.zoom")}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></button>
+      <div class="nm"><s>${esc(i.name)}</s><span class="sh ${borrada(i,m)?"baixa":""}" title="${H("ph.sharp")} ${i.nitidez??"?"}"><i style="width:${Math.round(r*100)}%"></i></span></div></div>`;}).join("")}</div>`;
 }
 
 function marca(nomes, f, desfazivel){
@@ -197,8 +191,8 @@ function marca(nomes, f, desfazivel){
   const antes={};
   for(const n of nomes){ const i=D.itens.find(x=>x.name===n); if(!i||fora(i)===f) continue; antes[n]=fora(i); pend[n]=f; }
   const k=Object.keys(antes); if(!k.length) return;
-  if(desfazivel){ ultimo=antes; toast(`${k.length} foto${k.length>1?"s":""} ${f?"tirada":"voltou"}${k.length>1?(f?"s":"ram"):""}`); }
-  $("salvo").textContent="salvando"; $("salvo").className="";
+  if(desfazivel){ ultimo=antes; toast(T(f?"ph.wentout":"ph.wentin",{n:k.length})); }
+  $("salvo").textContent=T("ph.saving"); $("salvo").className="";
   clearTimeout(timer); timer=setTimeout(salvar,500);
   pipe(); grade(); if(lbI>=0) lbMostra();
 }
@@ -207,8 +201,8 @@ async function salvar(){
   const lote=pend; pend={}; salvando=true;
   const fora=Object.keys(lote).filter(n=>lote[n]), dentro=Object.keys(lote).filter(n=>!lote[n]);
   for(const i of D.itens) if(i.name in lote) i.fora=lote[i.name];
-  try{ await P.api(`/api/fotos?${base}`,JSON.stringify({fora,dentro})); $("salvo").textContent="salvo"; $("salvo").className="ok"; }
-  catch(e){ $("salvo").textContent="não salvou"; alert("Não salvou: "+e.message); }
+  try{ await P.api(`/api/fotos?${base}`,JSON.stringify({fora,dentro})); $("salvo").textContent=T("ph.saved"); $("salvo").className="ok"; }
+  catch(e){ $("salvo").textContent=T("ph.notsaved"); alert(T("ph.notsaved")+": "+e.message); }
   salvando=false; carregar();
 }
 let toastT=null;
@@ -225,16 +219,16 @@ $("tirarBorr").onclick=()=>{
 };
 $("tirarNenc").onclick=()=>marca(D.itens.filter(i=>i.encaixou===false).map(i=>i.name),true,true);
 $("voltar").onclick=()=>marca(D.itens.filter(fora).map(i=>i.name),false,true);
-async function apagar(nomes, oque){
+async function apagar(nomes){
   if(travada()||!nomes.length) return false;
   try{
-    const r=await P.apagarFotos(D.cena,nomes,oque); if(!r) return false;
+    const r=await P.apagarFotos(D.cena,nomes); if(!r) return false;
     for(const n of nomes) delete pend[n];
-    ultimo=null; toast(`${r.apagadas} apagada${r.apagadas>1?"s":""} do disco · ${r.liberado_mb} MB liberados`);
-  }catch(x){ alert("Não apagou: "+x.message); return false; }
+    ultimo=null; toast(T("ph.deleted_n",{n:r.apagadas,mb:F(r.liberado_mb)}));
+  }catch(x){ alert(T("ph.notdeleted")+": "+x.message); return false; }
   await carregar(); return true;
 }
-$("apagaSet").onclick=()=>apagar(vis.map(i=>i.name),$("apagaSet").textContent.replace("Apagar do disco ",""));
+$("apagaSet").onclick=()=>apagar(vis.map(i=>i.name));
 $("grade").onclick=e=>{
   if(e.target.closest("#add2")) return $("arq").click();
   const z=e.target.closest("[data-z]"); if(z){ lbAbre(+z.dataset.z); return; }
@@ -244,10 +238,10 @@ $("grade").onclick=e=>{
 $("pipe").onclick=async e=>{
   if(e.target.closest("#add")) return $("arq").click();
   const c=e.target.closest("[data-cancel]");
-  if(c){ if(confirm("Cancelar este passo?")) try{await P.cancelar(c.dataset.cancel);}catch(x){alert(x.message);} return carregar(); }
+  if(c){ if(confirm(T("q.confirmcancel"))) try{await P.cancelar(c.dataset.cancel);}catch(x){alert(x.message);} return carregar(); }
   const r=e.target.closest("[data-run]"); if(!r) return;
-  r.disabled=true;
-  try{ await (r.dataset.run==="tudo"?P.rodarTudo(D.cena):P.rodar(D.cena,r.dataset.run)); }catch(x){ alert("Não entrou na fila: "+x.message); }
+  if(!P.confirma(D.cena,r.dataset.run)) return;
+  await parent.SC.envia(D.cena.titulo||D.cena.name,()=>P.fila(D.cena,r.dataset.run));
   carregar();
 };
 
@@ -257,7 +251,7 @@ function selBar(){
   for(const n of [...sel]) if(!D.itens.some(i=>i.name===n)) sel.delete(n);
   const n=sel.size, t=travada();
   $("sb").classList.add("on");
-  $("sbN").innerHTML=n?`<b>${n}</b> selecionada${n>1?"s":""}`:"clique seleciona · Shift marca intervalo · Ctrl+A todas · Delete apaga";
+  $("sbN").innerHTML=n?H("sel.n",{n}):H("ph.selhint");
   ["sbTira","sbVolta","sbDel","sbLimpa"].forEach(id=>$(id).disabled=!n||(t&&id!=="sbLimpa"));
 }
 function selMarca(n,v){ v?sel.add(n):sel.delete(n); const k=vis.findIndex(i=>i.name===n); document.querySelector(`.tile[data-k="${k}"]`)?.classList.toggle("sel-on",v); }
@@ -271,7 +265,7 @@ $("sbLimpa").onclick=()=>{ selNomes().forEach(n=>selMarca(n,false)); selBar(); }
 $("sbTodas").onclick=()=>{ vis.forEach(i=>selMarca(i.name,true)); selBar(); };
 $("sbTira").onclick=()=>{ marca(selNomes(),true,true); $("sbLimpa").click(); };
 $("sbVolta").onclick=()=>{ marca(selNomes(),false,true); $("sbLimpa").click(); };
-$("sbDel").onclick=async()=>{ const L=selNomes(); if(await apagar(L,`as ${L.length} fotos selecionadas`)){ sel.clear(); grade(true); selBar(); } };
+$("sbDel").onclick=async()=>{ const L=selNomes(); if(await apagar(L)){ sel.clear(); grade(true); selBar(); } };
 $("add3").onclick=()=>$("arq").click();
 addEventListener("keydown",e=>{
   if($("lb").open||e.target.closest?.("input,select")) return;
@@ -286,13 +280,13 @@ function lbMostra(){
   const i=vis[lbI]; if(!i) return;
   $("lbImg").src=`/api/foto_in?${base}&f=${encodeURIComponent(i.name)}&fora=${i.fora?1:0}`;
   $("lbNome").textContent=`${i.name} (${lbI+1}/${vis.length})`;
-  $("lbEst").textContent=(fora(i)?"fora":"entra")+(i.encaixou===false?" · não encaixou no COLMAP":"")+(i.nitidez!=null?` · nitidez ${Math.round(100*i.nitidez/med())}% da mediana`:"");
+  $("lbEst").textContent=T(fora(i)?"ph.f_out":"ph.f_in")+(i.encaixou===false?" · "+T("ph.f_nenc"):"")+(i.nitidez!=null?" · "+T("ph.sharpmed",{x:Math.round(100*i.nitidez/med())}):"");
   $("lb").classList.toggle("fora",fora(i));
-  $("lbTog").textContent=fora(i)?"Voltar (X)":"Tirar (X)"; $("lbTog").disabled=$("lbDel").disabled=travada();
+  $("lbTog").textContent=T(fora(i)?"ph.in1":"ph.out1")+" (X)"; $("lbTog").disabled=$("lbDel").disabled=travada();
 }
 $("lbTog").onclick=()=>{const i=vis[lbI]; if(i) marca([i.name],!fora(i),false);};
 $("lbDel").onclick=async()=>{const i=vis[lbI], k=lbI; if(!i) return;
-  if(await apagar([i.name],i.name)){ if(!vis.length) return $("lb").close(); lbI=Math.min(k,vis.length-1); lbMostra(); }};
+  if(await apagar([i.name])){ if(!vis.length) return $("lb").close(); lbI=Math.min(k,vis.length-1); lbMostra(); }};
 $("lbFechar").onclick=()=>$("lb").close();
 $("lb").addEventListener("close",()=>{lbI=-1;});
 $("lb").addEventListener("keydown",e=>{
@@ -304,13 +298,13 @@ $("lb").addEventListener("keydown",e=>{
 
 // adicionar fotos: botão ou arrastar em qualquer lugar da página
 async function adicionar(files){
-  if(!D.aceita_fotos||travada()) return alert(travada()?`Espere: ${D.ocupada}`:"Este projeto não aceita fotos.");
+  if(!D.aceita_fotos||travada()) return alert(travada()?T("ph.wait",{x:D.ocupada}):T("ph.noaccept"));
   const {fotos,outros}=P.separa(files);
-  if(!fotos.length) return alert(`Nenhuma foto reconhecida${outros.length?` (${outros.length} arquivos ignorados: vídeo ou outro formato)`:""}.`);
+  if(!fotos.length) return alert(T("ph.nonefound")+(outros.length?"\n"+T("ph.ignored",{n:outros.length}):""));
   const up=$("up"); up.style.display="block";
-  const erros=await P.enviar(G,N,fotos,(f,t,b,bt)=>{ $("upTxt").textContent=`Enviando ${f}/${t} · ${P.mb(b)} de ${P.mb(bt)}`; $("upBar").style.width=(100*b/bt)+"%"; });
+  const erros=await P.enviar(G,N,fotos,(f,t,b,bt)=>{ $("upTxt").textContent=`${T("ph.sending")} ${f}/${t} · ${P.mb(b)} / ${P.mb(bt)}`; $("upBar").style.width=(100*b/bt)+"%"; });
   up.style.display="none";
-  if(erros.length||outros.length) alert([erros.length?`${erros.length} não entraram:\n`+erros.slice(0,8).join("\n"):"",outros.length?`${outros.length} arquivos ignorados (não são foto)`:""].filter(Boolean).join("\n\n"));
+  if(erros.length||outros.length) alert([erros.length?T("ph.notin",{n:erros.length})+"\n"+erros.slice(0,8).join("\n"):"",outros.length?T("ph.ignored",{n:outros.length}):""].filter(Boolean).join("\n\n"));
   carregar();
 }
 $("arq").onchange=e=>{adicionar([...e.target.files]);e.target.value="";};
@@ -325,8 +319,8 @@ async function carregar(){
     const r=await P.get(`/api/fotos?${base}`);
     if(r.error) throw new Error(r.error);
     D=r; pipe(); grade(); selBar(); $("add3").hidden=!D.aceita_fotos; $("add3").disabled=travada();
-    if(!Object.keys(pend).length&&!salvando&&$("salvo").textContent==="salvo") setTimeout(()=>{if(!Object.keys(pend).length)$("salvo").textContent="";},2000);
-  }catch(e){ $("tit").textContent="Projeto não encontrado"; $("sub").textContent=e.message; }
+    if(!Object.keys(pend).length&&!salvando&&$("salvo").className==="ok") setTimeout(()=>{if(!Object.keys(pend).length)$("salvo").textContent="";},2000);
+  }catch(e){ if(!D) $("grade").innerHTML=`<div class="vazio"><strong>${H("pj.notfound")}</strong>${esc(e.message)}</div>`; }
 }
 carregar(); setInterval(()=>{ if(!salvando&&!Object.keys(pend).length&&document.visibilityState==="visible") carregar(); },3000);
 </script>

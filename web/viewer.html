@@ -1,21 +1,19 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="en" data-rota="viewer">
 <head>
 <meta charset="utf-8"><link rel="icon" href="icone.svg" type="image/svg+xml"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Visualizador de Splats</title>
-<link rel="stylesheet" href="fi.css"><link rel="stylesheet" href="app.css"><link rel="stylesheet" href="a4d.css">
+<title>SplatCaster</title>
+<link rel="stylesheet" href="fi.css"><link rel="stylesheet" href="a4d.css">
 <style>
 :root{--pw:400px;--cam:#A8E05E;--path:#B7AED9;--grid:#666361;--panelbg:rgba(11,11,11,.94)}
 html,body{height:100%;overflow:hidden;font-size:13px}
 #view{position:fixed;inset:0 var(--pw) 96px 0;background:#000}
 .hud{position:fixed;top:14px;left:14px;display:flex;gap:6px;flex-wrap:wrap;z-index:2}
-.hud a,.hud span{font:500 10px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;background:rgba(0,0,0,.8);border:1px solid var(--l30);border-radius:9999px;padding:8px 12px;color:var(--label);text-decoration:none;cursor:pointer;transition:all .15s var(--ease)}
+.hud a,.hud span{font:500 12px/1 var(--mono);background:rgba(0,0,0,.8);border:1px solid var(--l30);border-radius:9999px;padding:8px 12px;color:var(--label);text-decoration:none;cursor:pointer;transition:all .15s var(--ease)}
 .hud a:hover{color:var(--fg);border-color:var(--fg)}
 .hud a.on{color:var(--pri);border-color:rgba(168,224,94,.55);background:rgba(168,224,94,.1)}
-.hud a[href]:first-child{color:var(--fg)}
 #panel{position:fixed;top:0;right:0;bottom:96px;width:var(--pw);background:var(--panelbg);border-left:1px solid var(--l18);padding:20px;overflow-y:auto;overflow-x:hidden}
 #panel>*{max-width:100%}
-#panel::before{content:"Visualizador";display:flex;align-items:center;gap:12px;font:500 11px/1 var(--mono);letter-spacing:.18em;text-transform:uppercase;color:var(--pri);margin-bottom:12px}
 #panel h2{font:500 22px/1.1 var(--display);letter-spacing:-.02em;margin:0 0 6px;overflow-wrap:anywhere}
 .mut{color:var(--body);font-size:12px}
 #stats{font:12px var(--mono);color:var(--body)}
@@ -27,16 +25,15 @@ html,body{height:100%;overflow:hidden;font-size:13px}
 .ctl label{display:flex;align-items:center;gap:10px;cursor:pointer;color:var(--body)}
 .ctl input[type=checkbox]{accent-color:var(--pri);width:14px;height:14px}
 .ctl input[type=range]{flex:1}
-#ptsCtl,.ctl label:last-of-type{font:500 10px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--label)}
 .btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
 .btns button{min-width:84px}
 .ctl label:has(select){display:grid;grid-template-columns:auto minmax(0,1fr)}
 #vSel{max-width:100%;text-overflow:ellipsis}
 .ctl select{flex:1;min-width:0;width:100%;font:13px var(--sans);background:#000;color:var(--fg);border:1px solid var(--l18);border-radius:8px;padding:6px 8px}
 #keys{padding-left:16px;margin:8px 0;font:11px var(--mono);color:var(--body)}
-details summary{cursor:pointer;font:500 10px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--label);margin-top:12px}
+details summary{cursor:pointer;font:500 12px var(--sans);color:var(--body);margin-top:12px}
 details summary:hover{color:var(--fg)}
-button{flex:1;font:500 10px/1 var(--sans);letter-spacing:.08em;text-transform:uppercase;padding:9px 8px;border-radius:8px;border:1px solid var(--l35);background:transparent;color:var(--fg);cursor:pointer;transition:all .2s var(--ease)}
+button{flex:1;font:500 12px/1 var(--sans);padding:10px;border-radius:9px;border:1px solid var(--l35);background:transparent;color:var(--fg);cursor:pointer;transition:all .2s var(--ease)}
 button:hover{background:var(--fg);color:#000;border-color:var(--fg)}
 #sel{margin-top:16px;padding-top:16px;border-top:1px dashed var(--l30)}
 #sel b{font:500 15px var(--display)}
@@ -46,24 +43,23 @@ button:hover{background:var(--fg);color:#000;border-color:var(--fg)}
 #strip img:hover{opacity:1}
 #strip img.on{opacity:1;border-color:var(--pri);box-shadow:0 0 12px rgba(168,224,94,.45)}
 #strip::-webkit-scrollbar{height:6px}#strip::-webkit-scrollbar-thumb{background:var(--dim);border-radius:3px}
-#msg{position:fixed;left:calc((100% - var(--pw))/2);top:50%;transform:translate(-50%,-50%);color:var(--label);font:500 11px var(--mono);letter-spacing:.18em;text-transform:uppercase;pointer-events:none}
+#msg{position:fixed;left:calc((100% - var(--pw))/2);top:50%;transform:translate(-50%,-50%);color:var(--body);font:500 13px var(--sans);pointer-events:none}
 @media (max-width:760px){#view{inset:0 0 calc(96px + 40vh) 0}#panel{top:auto;left:0;width:auto;height:40vh;bottom:96px;border-left:0;border-top:1px solid var(--l18)}#msg{left:50%}}
 /* Any4D: o HTML do estudo ocupa a área do 3D; some o que só vale para splat e COLMAP */
-body.a4d #view{bottom:0}body.a4d #panel{bottom:0}
-body.app.vw.a4d #view,body.app.vw.a4d #panel{bottom:var(--rodape)}
+body.a4d :is(#view,#panel,#pwH){bottom:0}
 body.a4d #view iframe{display:block;width:100%;height:100%;border:0;background:#fff}
 body.a4d :is(#strip,.ctl,#legend,#stats,#panel>details,#sel,#tColmap,#tSplat,#bRepair,#vTag){display:none!important}
 @media (max-width:760px){body.a4d #view{bottom:40vh}}
 /* embed=1: só o 3D, dentro da página de projeto (a página traz os controles e o link para o visualizador completo) */
-body.embed{--pw:0px}body.embed #view{inset:0!important}body.embed :is(#panel,#strip,.hud>a,#vTag,#vBox){display:none!important}body.embed #msg{left:50%}
+body.embed{--pw:0px}body.embed #view{inset:0!important}body.embed :is(#panel,#strip,.hud>a,#vTag,#vBox,#pwH){display:none!important}body.embed #msg{left:50%}
 body.embed.a4d.ponte{--pw:300px}body.embed.a4d.ponte #view{inset:0 var(--pw) var(--tr) 0!important}body.embed.a4d.ponte #panel{display:block!important;bottom:var(--tr)}
-body.embed #panel::before,body.embed #panel>h2{display:none}body.embed.a4d.ponte.semcol{--pw:0px}body.embed.a4d.ponte.semcol #panel{display:none!important}
+body.embed #panel>h2{display:none}body.embed.a4d.ponte.semcol{--pw:0px}body.embed.a4d.ponte.semcol #panel{display:none!important}
 @media (max-width:760px){body.embed.a4d.ponte{--pw:0px}body.embed.a4d.ponte #view{inset:0 0 var(--tr) 0!important}body.embed.a4d.ponte #transport{bottom:0}
  body.embed.a4d.ponte #panel{top:auto;left:0;right:0;width:auto;height:62%;bottom:var(--tr)}body.embed.a4d.ponte.semcol #panel{display:none!important}}
 #emb{display:none}body.embed:not(.a4d) #emb{display:flex}
 #emb{position:fixed;top:10px;left:10px;right:10px;gap:6px;flex-wrap:wrap;z-index:3;align-items:flex-start;pointer-events:none}
 #emb>*{pointer-events:auto}
-#emb .ch{flex:none;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--l30);background:rgba(0,0,0,.78);color:var(--label);font:500 10px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;cursor:pointer;position:relative;min-width:0}
+#emb .ch{flex:none;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--l30);background:rgba(0,0,0,.78);color:var(--body);font:500 12px/1 var(--mono);cursor:pointer;position:relative;min-width:0}
 #emb .ch:hover{color:var(--fg);border-color:var(--fg);background:rgba(0,0,0,.78)}
 #emb .ch.on{color:var(--pri);border-color:rgba(168,224,94,.55);background:rgba(20,28,10,.85)}
 #emb .ch.rec{color:#ff6b6b;border-color:#ff6b6b}
@@ -76,10 +72,16 @@ body.embed #panel::before,body.embed #panel>h2{display:none}body.embed.a4d.ponte
 #cmp{position:absolute;inset:0;display:none;pointer-events:none;z-index:2;overflow:hidden}
 /* a câmera 3D usa o campo de visão vertical da foto: a foto ocupa a altura toda, centrada, e sobra ou corta dos lados */
 #cmp img{position:absolute;top:0;left:50%;height:100%;width:auto;max-width:none;transform:translateX(-50%)}
-#cmpCtl{display:none;position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:3;align-items:center;gap:10px;background:rgba(0,0,0,.8);border:1px solid var(--l18);border-radius:999px;padding:6px 14px;font:500 10px var(--mono);color:var(--label);letter-spacing:.1em;text-transform:uppercase}
+#cmpCtl{display:none;position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:3;align-items:center;gap:10px;background:rgba(0,0,0,.8);border:1px solid var(--l18);border-radius:999px;padding:6px 14px;font:500 12px var(--mono);color:var(--body)}
 body.cmp #cmp{display:block}body.cmp #cmpCtl{display:flex}
 #cmpCtl button{flex:none;min-width:0;padding:6px 10px;border-radius:999px}
   hr.div{border:0;border-top:1px dashed rgba(247,245,235,.30);margin:12px 0;width:100%} details .ajuda{margin:8px 0}
+/* borda do painel: arrastar muda a largura */
+#pwH{position:fixed;top:0;bottom:96px;right:calc(var(--pw) - 4px);width:8px;z-index:5;cursor:col-resize;touch-action:none}
+#pwH::after{content:"";position:absolute;left:3px;top:0;bottom:0;width:2px;transition:background .15s var(--ease)}
+#pwH:hover::after,#pwH.on::after{background:var(--pri)}
+body.pw-arrasta,body.pw-arrasta *{cursor:col-resize!important;user-select:none}
+@media (max-width:760px){#pwH{display:none}}
 </style>
 <script type="importmap">
 {"imports":{
@@ -88,40 +90,52 @@ body.cmp #cmp{display:block}body.cmp #cmpCtl{display:flex}
   "gs3d":"https://cdn.jsdelivr.net/npm/@mkkellogg/gaussian-splats-3d@0.4.7/build/gaussian-splats-3d.module.js"
 }}
 </script>
-<script src="camera3d.js"></script><script src="app.js"></script>
+<script src="camera3d.js"></script>
 </head>
 <body>
 <div id="view"></div>
-<div class="hud"><a href="/">← Painel</a><a id="tColmap">COLMAP</a><a id="tSplat">Splat</a><span id="vTag" hidden></span></div>
-<div id="msg">carregando…</div>
-<div id="emb"></div><div id="cmpCtl"><button id="cmpAnt" title="foto anterior">◀</button><span id="cmpNome">foto</span><button id="cmpProx" title="próxima foto">▶</button>foto<input type="range" id="cmpOp" min="0" max="100" value="50" aria-label="mistura entre a foto e o 3D">3D</div>
+<div class="hud"><a id="tColmap" data-t="pj.poses"></a><a id="tSplat">Splat</a><span id="vTag" hidden></span></div>
+<div id="msg" data-t="vw.loading"></div>
+<div id="emb"></div><div id="cmpCtl"><button id="cmpAnt" data-tt="vw.prev" data-ta="vw.prev"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><span id="cmpNome"></span><button id="cmpProx" data-tt="vw.next" data-ta="vw.next"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button><span data-t="vw.photo"></span><input type="range" id="cmpOp" min="0" max="100" value="50" data-ta="vw.blend">3D</div>
 <aside id="panel">
   <h2 id="title"></h2>
-  <div id="vBox" hidden><select id="vSel" style="width:100%;margin:6px 0" title="versão do splat"></select><div class="mut" id="vInfo"></div></div>
-  <div class="btns"><button id="bRepair" hidden title="abre este mesmo arquivo no Splat Repair">abrir no Splat Repair</button></div>
+  <div id="vBox" hidden><select id="vSel" style="width:100%;margin:6px 0" data-ta="vw.version"></select><div class="mut" id="vInfo"></div></div>
+  <div class="btns"><button id="bRepair" hidden data-tt="vw.repairhint" data-t="vw.repair"></button></div>
   <div class="mut" id="stats"></div>
   <div class="legend" id="legend"></div>
   <div class="ctl">
-    <label id="ptsCtl">tamanho dos pontos <input type="range" id="psize" min="1" max="10" step="0.5" value="3"></label>
-    <label><input type="checkbox" id="cPhotos"> fotos dentro das câmeras</label>
-    <label><input type="checkbox" id="cCams" checked> câmeras (pirâmides)</label>
-    <label><input type="checkbox" id="cPath" checked> trajeto da captura</label>
-    <label><input type="checkbox" id="cGrid" checked> chão / grade</label>
-    <label id="monoCtl"><input type="checkbox" id="cMono"> pontos em cor única (cenas escuras)</label>
-    <div class="btns"><button id="bPrev">◀ foto</button><button id="bHome">visão geral</button><button id="bNext">foto ▶</button></div>
+    <label id="ptsCtl"><span data-t="vw.psize"></span> <input type="range" id="psize" min="1" max="10" step="0.5" value="3"></label>
+    <label><input type="checkbox" id="cPhotos"> <span data-t="vw.c_photos"></span></label>
+    <label><input type="checkbox" id="cCams" checked> <span data-t="vw.c_cams"></span></label>
+    <label><input type="checkbox" id="cPath" checked> <span data-t="vw.c_path"></span></label>
+    <label><input type="checkbox" id="cGrid" checked> <span data-t="vw.c_grid"></span></label>
+    <label id="monoCtl"><input type="checkbox" id="cMono"> <span data-t="vw.c_mono"></span></label>
+    <div class="btns"><button id="bPrev" data-t="vw.prev"></button><button id="bHome" data-t="vw.home"></button><button id="bNext" data-t="vw.next"></button></div>
     <hr class="div">
-    <label>controles <select id="scheme"></select></label>
+    <label><span data-t="vw.controls"></span> <select id="scheme"></select></label>
   </div>
-  <details class="mut"><summary>atalhos e ajuda</summary><div class="ajuda">Clique no 3D para o teclado valer ali. <b>SOLIDWORKS:</b> arrastar com o botão do meio gira · Ctrl+meio move · Shift+meio ou roda dá zoom no cursor · clique do meio num ponto gira em torno dele (no vazio volta ao centro) · F enquadra · 1–7 vistas · P orto/persp (só COLMAP) · setas giram 15° · Ctrl+Shift+Z vista anterior.<br>Clique numa foto (faixa de baixo ou no 3D) para ver a cena do ponto de vista dela. PageUp/PageDown trocam de foto, Esc volta à visão geral.</div><ul id="keys"></ul></details>
+  <details class="mut"><summary data-t="vw.help"></summary><div class="ajuda" data-t="vw.helptxt"></div><ul id="keys"></ul></details>
   <div id="sel"></div>
 </aside>
 <div id="strip"></div>
+<script src="quadro.js"></script>
 <script type="module">
 import * as THREE from "three";
 const { Camera, Controller, attach, toThree, SCHEMES } = window.Camera3D;
 const $ = id => document.getElementById(id), V = a => new THREE.Vector3(...a);
 const P = new URLSearchParams(location.search), g = P.get("g"), n = P.get("n"), mode = P.get("m") || "colmap";
 if (P.has("embed")) document.body.classList.add("embed");
+else { // borda do painel: arrastar muda a largura, duplo clique volta ao padrão
+  const raiz = document.documentElement.style, lim = w => Math.min(Math.max(300, w), Math.max(300, innerWidth - 360)), atual = () => parseInt(getComputedStyle(document.documentElement).getPropertyValue("--pw"));
+  const aplica = (w, grava) => { raiz.setProperty("--pw", lim(w) + "px"); if (grava) try { localStorage.setItem("vw_largura", lim(w)); } catch {} };
+  try { aplica(+localStorage.getItem("vw_largura") || 400); } catch {}
+  const h = Object.assign(document.createElement("div"), { id: "pwH", title: T("vw.width") }); document.body.append(h);
+  h.onpointerdown = e => { h.setPointerCapture(e.pointerId); h.classList.add("on"); document.body.classList.add("pw-arrasta");
+    h.onpointermove = m => { aplica(innerWidth - m.clientX); dispatchEvent(new Event("resize")); };
+    h.onpointerup = h.onpointercancel = () => { h.onpointermove = null; h.classList.remove("on"); document.body.classList.remove("pw-arrasta"); aplica(atual(), true); }; };
+  h.ondblclick = () => { aplica(400, true); dispatchEvent(new Event("resize")); };
+  addEventListener("resize", () => { if (atual() !== lim(atual())) aplica(atual()); });
+}
 let ply = P.get("ply");
 const msg = t => $("msg").textContent = t || "";
 $("title").textContent = n;
@@ -136,16 +150,15 @@ let ver = null; // versão aberta: splat (ply) ou Any4D (html)
     ver = v; tf = v.transform; ply = v.html ? null : ply && !vs.some(x => x.ply === ply) ? ply : v.ply;
     // o Splat Repair não lê PLY comprimido: "E15 leve" abre lá como "E15" (o arquivo cheio)
     if (/\.compressed\.ply/i.test(decodeURIComponent(ply))) repairPly = vs.find(x => x.id === v.id.replace(/ leve$/, ""))?.ply || null;
-    const tit = e.titulo || n;
-    $("title").textContent = tit; document.title = `${v.id} · ${tit}`;
+    $("title").textContent = v.id;
     $("vTag").textContent = `${v.id}${v.gerador ? " · " + v.gerador : ""}`; $("vTag").hidden = false; $("vBox").hidden = false;
-    const op = x => `<option value="${x.id}" ${x.id === v.id ? "selected" : ""}>${x.id} · ${x.mb} MB${x.psnr != null ? " · " + (+x.psnr).toFixed(2) + " dB" : ""}${x.id === e.padrao ? " · padrão" : ""}</option>`;
+    const op = x => `<option value="${x.id}" ${x.id === v.id ? "selected" : ""}>${x.id} · ${F(x.mb)} MB${x.psnr != null ? " · " + F(+x.psnr, 2) + " dB" : ""}${x.id === e.padrao ? " · " + H("pj.default_pill") : ""}</option>`;
     const sp = vs.filter(x => !x.html), an = vs.filter(x => x.html);
     $("vSel").innerHTML = sp.length && an.length ? `<optgroup label="Splat">${sp.map(op).join("")}</optgroup><optgroup label="Any4D">${an.map(op).join("")}</optgroup>` : vs.map(op).join("");
     $("vSel").disabled = vs.length < 2;
-    $("vInfo").textContent = [v.gerador, v.nota, v.mb + " MB", [sp.length ? sp.length + (sp.length > 1 ? " splats" : " splat") : "", an.length ? an.length + " Any4D" : ""].filter(Boolean).join(" e ") + " neste projeto"].filter(Boolean).join(" · ");
+    $("vInfo").textContent = [v.gerador, v.nota, F(v.mb) + " MB", T("pj.trainings", { n: vs.length })].filter(Boolean).join(" · ");
     $("vSel").onchange = () => { const x = vs.find(x => x.id === $("vSel").value);
-      location.href = `viewer.html?g=${encodeURIComponent(g)}&n=${encodeURIComponent(n)}&v=${encodeURIComponent(x.id)}${x.ply ? "&ply=" + encodeURIComponent(x.ply) : ""}&m=${mode}`; };
+      top.location.hash = `viewer?g=${encodeURIComponent(g)}&n=${encodeURIComponent(n)}&v=${encodeURIComponent(x.id)}${x.ply ? "&ply=" + encodeURIComponent(x.ply) : ""}&m=${mode}`; };
   }
 }
 if (ver?.html) { // Any4D: o HTML do estudo (Three.js e dados dentro do arquivo) toca aqui; nada de COLMAP nem splat nesta versão
@@ -156,29 +169,29 @@ if (ver?.html) { // Any4D: o HTML do estudo (Three.js e dados dentro do arquivo)
   (await import("./a4d_painel.js")).monta($("view").firstChild);
   if (P.has("embed")) { // página de projeto: a coluna (camadas, aparência, exportar) abre e fecha por um chip
     if (innerWidth < 760) document.body.classList.add("semcol");
-    $("vTag").insertAdjacentHTML("beforebegin", '<button class="a4d" id="aCol" title="Mostra ou esconde a coluna: camadas, aparência, câmera e exportar (gravar vídeo, PNG)" aria-label="camadas e exportar"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/></svg><span>Camadas e exportar</span></button>');
+    $("vTag").insertAdjacentHTML("beforebegin", '<button class="a4d" id="aCol" title="' + H("a4.colhint") + '"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/></svg><span>' + H("a4.col") + '</span></button>');
     $("aCol").onclick = () => document.body.classList.toggle("semcol");
   }
   await new Promise(() => {}); // para aqui, sem erro no console
 }
-const base = `viewer.html?g=${encodeURIComponent(g)}&n=${encodeURIComponent(n)}` + (P.get("v") ? `&v=${encodeURIComponent(P.get("v"))}` : "") + (ply ? `&ply=${encodeURIComponent(ply)}` : "");
-$("tColmap").href = base + "&m=colmap"; $("tSplat").href = base + "&m=splat";
+const base = `./#viewer?g=${encodeURIComponent(g)}&n=${encodeURIComponent(n)}` + (P.get("v") ? `&v=${encodeURIComponent(P.get("v"))}` : "") + (ply ? `&ply=${encodeURIComponent(ply)}` : "");
+$("tColmap").target = $("tSplat").target = "_top"; $("tColmap").href = base + "&m=colmap"; $("tSplat").href = base + "&m=splat";
 $(mode === "splat" ? "tSplat" : "tColmap").classList.add("on");
 if (!ply) $("tSplat").style.display = "none";
 if (repairPly === undefined) repairPly = ply;
 $("bRepair").hidden = !repairPly;
-if (repairPly !== ply) $("bRepair").title = "o Splat Repair não lê PLY comprimido: abre a versão cheia";
+if (repairPly !== ply) $("bRepair").title = T("vw.repairfull");
 $("bRepair").onclick = async () => { // o mesmo arquivo do visualizador, aberto no Splat Repair
   const p = new URL(repairPly, location.href).searchParams.get("p");
-  $("bRepair").disabled = true; $("bRepair").textContent = "abrindo…";
+  $("bRepair").disabled = true; $("bRepair").textContent = T("vw.opening");
   const r = await (await fetch(`/api/splat_repair?p=${encodeURIComponent(p)}`, { method: "POST", headers: { "X-Painel": "1" } })).json().catch(e => ({ error: String(e) }));
-  $("bRepair").textContent = r.error ? "não abriu" : "aberto no Splat Repair"; $("bRepair").title = r.error || r.arquivo;
-  setTimeout(() => { $("bRepair").disabled = false; $("bRepair").textContent = "abrir no Splat Repair"; }, 4000);
+  $("bRepair").textContent = T(r.error ? "vw.notopened" : "vw.opened"); $("bRepair").title = r.error || r.arquivo;
+  setTimeout(() => { $("bRepair").disabled = false; $("bRepair").textContent = T("vw.repair"); }, 4000);
 };
 
 const vq = ver ? `&v=${encodeURIComponent(ver.id)}` : ""; // câmeras e fotos da versão aberta (runs treinados em outro COLMAP)
 const api = await (await fetch(`/api/sparse?g=${g}&n=${n}${vq}`)).json();
-if (api.error) { msg("Esta cena não tem modelo COLMAP: " + api.error); throw 0; }
+if (api.error) { msg(T("vw.nocolmap")); throw 0; }
 const cams = api.cams.map(c => ({ ...c, C: V(c.c), Rt: V(c.r), D: V(c.d), F: V(c.f) }));
 const q = img => `g=${g}&n=${n}${vq}&img=${encodeURIComponent(img)}`;
 
@@ -204,13 +217,12 @@ const kept = P3.filter((_, i) => keep[i]);
 const floorH = kept.length ? pct(kept.map(v => v.dot(up)), .03) : Math.min(...cams.map(c => c.C.dot(up))) - R * .5;
 const dep = R * .12; // profundidade das pirâmides
 
-$("stats").innerHTML = `<b>${cams.length}</b> de <b>${api.frames ?? "?"}</b> fotos posicionadas · <b>${kept.length.toLocaleString("pt-BR")}</b> pontos` +
-  (api.frames && api.frames > cams.length ? `<br>${api.frames - cams.length} fotos não encaixaram e ficaram de fora` : "");
+$("stats").innerHTML = H("pj.reg", { reg: cams.length, n: api.frames ?? cams.length }) + " · " + H("ph.points", { n: kept.length });
 $("legend").innerHTML = [
-  ["var(--cam)", "<b>Pirâmide verde</b> = onde cada foto foi tirada e para onde a câmera apontava"],
-  ["var(--path)", "<b>Linha lilás</b> = ordem em que as fotos foram feitas"],
-  ["linear-gradient(90deg,#c44,#4c4,#44c)", mode === "splat" ? "<b>Splat</b> = cena treinada no LichtFeld (gaussianas 3D)" : "<b>Pontos</b> = detalhes que o COLMAP reconheceu em várias fotos (nuvem esparsa; o splat preenche o resto)"],
-  ["var(--grid)", "<b>Grade cinza</b> = chão estimado. A escala é arbitrária (o COLMAP não sabe metros)"],
+  ["var(--cam)", H("vw.l_cam")],
+  ["var(--path)", H("vw.l_path")],
+  ["linear-gradient(90deg,#c44,#4c4,#44c)", H(mode === "splat" ? "vw.l_splat" : "vw.l_pts")],
+  ["var(--grid)", H("vw.l_grid")],
 ].map(([c, t]) => `<div><span class="sw" style="background:${c}"></span><span>${t}</span></div>`).join("");
 
 const overlay = new THREE.Group();
@@ -284,7 +296,7 @@ function useScheme(name) {
   return name;
 }
 const sel = $("scheme");
-for (const [k, s] of Object.entries(SCHEMES.schemes)) sel.add(new Option(s.label, k));
+for (const [k, s] of Object.entries(SCHEMES.schemes)) sel.add(new Option(s.label.split(" (")[0], k));
 let saved = null; try { saved = localStorage.getItem("viewerScheme"); } catch {}
 sel.value = useScheme(saved || SCHEMES.default);
 sel.onchange = () => useScheme(sel.value);
@@ -307,7 +319,7 @@ if (mode === "splat") {
   const viewer = new GS.Viewer({ rootElement: el, camera: cams3.persp, useBuiltInControls: false, threeScene: scene3, sharedMemoryForWorkers: false });
   gsv = viewer;
   (function loop() { sync(); requestAnimationFrame(loop); })();
-  msg("carregando splat…");
+  msg(T("vw.loading"));
   const pose = { rotation: toC.toArray() };
   if (tf) { // mundo = T⁻¹ · splat, depois a mesma rotação toC das câmeras
     const M = new THREE.Matrix4().makeRotationFromQuaternion(toC).multiply(new THREE.Matrix4().set(...tf.flat()).invert());
@@ -366,7 +378,7 @@ function go(i) {
   selLine.geometry.dispose(); const [a, b, d, e] = corners(c);
   selLine.geometry = new THREE.BufferGeometry().setFromPoints([c.C, a, c.C, b, c.C, d, c.C, e, a, b, b, e, e, d, d, a]);
   fly(c.C.clone(), c.C.clone().addScaledVector(c.F, R * .5), c.D.clone().negate(), THREE.MathUtils.radToDeg(2 * Math.atan(c.h / 2 / c.fy)));
-  $("sel").innerHTML = `<b>Foto ${cur + 1} de ${cams.length}</b><br><span class="mut">${c.name}</span><img src="/photo?${q(c.name)}" alt="foto original"><span class="mut">Foto original. A vista 3D agora está na posição desta câmera.</span>`;
+  $("sel").innerHTML = `<b>${H("vw.photo")} ${cur + 1} / ${cams.length}</b><br><span class="mut">${c.name}</span><img src="/photo?${q(c.name)}" alt="${H("vw.original")}"><span class="mut">${H("vw.original")}</span>`;
   [...$("strip").children].forEach((im, k) => im.classList.toggle("on", k === cur));
   $("strip").children[cur]?.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
   if (document.body.classList.contains("cmp")) { $("cmpImg").src = `/photo?${q(c.name)}`; $("cmpNome").textContent = `${cur + 1} / ${cams.length}`; }
@@ -393,12 +405,12 @@ function medeClique(e) {
     if (hits.length) { p = hits[0].origin.clone(); p.fonte = "splat"; }
   } catch (x) { console.warn("raycast do splat", x); }
   if (!p) { const h = pick(x / r.width * 2 - 1, -(y / r.height) * 2 + 1); if (h) { p = new THREE.Vector3(...h.point); p.fonte = "colmap"; } } // reserva: nuvem COLMAP
-  if (!p) return medTxt("nada sob o cursor: clique em cima da cena");
+  if (!p) return medTxt(T("vw.m_miss"));
   if (medPts.length === 2) medPts.length = 0;
   medPts.push(p); medDesenha();
-  if (medPts.length === 1) return medTxt("clique no segundo ponto");
+  if (medPts.length === 1) return medTxt(T("vw.m_second"));
   const d = medPts[0].distanceTo(medPts[1]), k = escala();
-  medTxt(k ? `${(d * k).toLocaleString("pt-BR", { maximumFractionDigits: 3 })} m` : `${d.toLocaleString("pt-BR", { maximumFractionDigits: 3 })} unidades da cena`, d);
+  medTxt(k ? `${F(d * k, 3)} m` : T("vw.m_units", { x: F(d, 3) }), d);
 }
 const medGeo = new THREE.BufferGeometry(), medLinha = new THREE.Line(medGeo, new THREE.LineBasicMaterial({ color: 0xffd25e, depthTest: false }));
 const medBolas = [0, 1].map(() => new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffd25e, depthTest: false })));
@@ -413,49 +425,49 @@ const medTxt = (t, d) => { const s = $("embMed"); s.hidden = false; s.textConten
 const gravar = { rec: null, partes: [] };
 if (P.has("embed")) {
   $("emb").innerHTML = `
-    <span class="ch" title="Vistas da câmera e fotos da captura">Vistas ▾<select id="embVis" aria-label="vistas"><option value="">Vistas</option>
-      <option value="geral">Visão geral</option><option value="ant">◀ Foto anterior</option><option value="prox">Próxima foto ▶</option>
-      ${[["front", "Frente"], ["back", "Trás"], ["left", "Esquerda"], ["right", "Direita"], ["top", "Topo"], ["bottom", "Base"], ["iso", "Isométrica"]].map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select></span>
-    <button class="ch" id="embCmp" title="Vai para a câmera de uma foto e mistura a foto original com o 3D">Comparar com a foto</button>
-    <span class="ch" id="embCam" title="Liga e desliga as camadas da cena">Camadas ▾<span class="pop">
-      ${[["cCams", "Câmeras (pirâmides)"], ["cPhotos", "Fotos dentro das câmeras"], ["cPath", "Trajeto da captura"], ["cGrid", "Chão / grade"]].map(([id, t]) => `<label><input type="checkbox" data-c="${id}"${$(id).checked ? " checked" : ""}> ${t}</label>`).join("")}</span></span>
-    <button class="ch" id="embMedir" title="Clique em dois pontos da cena para medir a distância">Medir</button>
-    <span class="med" id="embMed" hidden></span><button class="ch" id="embCal" hidden title="Diga quanto este trecho mede de verdade: as próximas medidas saem em metros">Calibrar</button>
-    <button class="ch" id="embRec" title="Grava o que aparece no 3D enquanto você navega; clique de novo para parar e baixar o .webm">Gravar vídeo</button>`;
+    <span class="ch" title="${H("vw.viewshint")}">${H("vw.views")}<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><select id="embVis" aria-label="${H("vw.views")}"><option value="">${H("vw.views")}</option>
+      <option value="geral">${H("vw.home")}</option><option value="ant">${H("vw.prev")}</option><option value="prox">${H("vw.next")}</option>
+      ${["front", "back", "left", "right", "top", "bottom", "iso"].map(v => `<option value="${v}">${H("vw.v_" + v)}</option>`).join("")}</select></span>
+    <button class="ch" id="embCmp" title="${H("vw.cmphint")}">${H("vw.cmp")}</button>
+    <span class="ch" id="embCam" title="${H("vw.layershint")}">${H("vw.layers")}<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><span class="pop">
+      ${[["cCams", "cams"], ["cPhotos", "photos"], ["cPath", "path"], ["cGrid", "grid"]].map(([id, t]) => `<label><input type="checkbox" data-c="${id}"${$(id).checked ? " checked" : ""}> ${H("vw.c_" + t)}</label>`).join("")}</span></span>
+    <button class="ch" id="embMedir" title="${H("vw.mhint")}">${H("vw.m")}</button>
+    <span class="med" id="embMed" hidden></span><button class="ch" id="embCal" hidden title="${H("vw.calhint")}">${H("vw.cal")}</button>
+    <button class="ch" id="embRec" title="${H("vw.rechint")}">${H("vw.rec")}</button>`;
   $("embVis").onchange = e => { const v = e.target.value; e.target.value = "";
     if (v === "geral") overview(); else if (v === "ant") go(cur < 0 ? cams.length - 1 : cur - 1); else if (v === "prox") go(cur + 1); else if (v) ctl.run({ do: "view", arg: v }); };
   $("embCam").onclick = e => { if (!e.target.closest(".pop")) $("embCam").classList.toggle("aberto"); };
   $("embCam").onchange = e => { const id = e.target.dataset.c; if (id) { $(id).checked = e.target.checked; vis(); } };
   const cmpFoto = () => { const c = cams[cur]; if (!c) return; $("cmpImg").src = `/photo?${q(c.name)}`; $("cmpNome").textContent = `${cur + 1} / ${cams.length}`; };
-  el.insertAdjacentHTML("beforeend", '<div id="cmp"><img id="cmpImg" alt="foto original"></div>');
+  el.insertAdjacentHTML("beforeend", '<div id="cmp"><img id="cmpImg" alt=""></div>');
   $("cmpOp").oninput = e => $("cmpImg").style.opacity = e.target.value / 100; $("cmpImg").style.opacity = .5;
   const irFoto = i => { go(i); cmpFoto(); };
   $("cmpAnt").onclick = () => irFoto(cur - 1); $("cmpProx").onclick = () => irFoto(cur + 1);
   $("embCmp").onclick = () => { const on = document.body.classList.toggle("cmp"); $("embCmp").classList.toggle("on", on);
     if (on) { if (!cams.length) return; if (cur < 0) go(0); cmpFoto(); } };
   $("embMedir").onclick = () => { medindo = !medindo; $("embMedir").classList.toggle("on", medindo); medPts.length = 0; medDesenha();
-    if (medindo) medTxt(escala() ? "clique no primeiro ponto (escala em metros)" : "clique no primeiro ponto"); else { $("embMed").hidden = $("embCal").hidden = true; } };
+    if (medindo) medTxt(T(escala() ? "vw.m_first_m" : "vw.m_first")); else { $("embMed").hidden = $("embCal").hidden = true; } };
   $("embCal").onclick = () => { const d = +$("embMed").dataset.d; if (!d) return;
-    const r = prompt("Quanto este trecho mede de verdade, em metros? Deixe vazio para voltar às unidades da cena.", "");
+    const r = prompt(T("vw.calask"), "");
     if (r === null) return; const m = parseFloat(r.replace(",", "."));
     try { if (m > 0) localStorage.setItem(chaveEsc, String(m / d)); else localStorage.removeItem(chaveEsc); } catch {}
-    medTxt(m > 0 ? `${m.toLocaleString("pt-BR")} m (escala salva)` : `${d.toLocaleString("pt-BR", { maximumFractionDigits: 3 })} unidades da cena`, d); };
+    medTxt(m > 0 ? T("vw.calsaved", { x: F(m, 3) }) : T("vw.m_units", { x: F(d, 3) }), d); };
   $("embRec").onclick = () => {
     if (gravar.rec) { // o codificador leva ~1 s para soltar o primeiro pedaço na primeira gravação: espera ele antes de parar
       const t0 = Date.now(), para = () => gravar.partes.some(p => p.size > 1000) || Date.now() - t0 > 6000 ? gravar.rec?.stop() : setTimeout(para, 150);
-      $("embRec").textContent = "finalizando…"; return para(); }
-    const cv = el.querySelector("canvas"); if (!cv?.captureStream || !window.MediaRecorder) return medTxt("este navegador não grava o 3D");
+      $("embRec").textContent = T("vw.finishing"); return para(); }
+    const cv = el.querySelector("canvas"); if (!cv?.captureStream || !window.MediaRecorder) return medTxt(T("vw.norec"));
     const tipo = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"].find(t => MediaRecorder.isTypeSupported(t));
     gravar.partes = []; gravar.rec = new MediaRecorder(cv.captureStream(30), tipo ? { mimeType: tipo, videoBitsPerSecond: 12e6 } : {});
     gravar.rec.ondataavailable = e => e.data.size && gravar.partes.push(e.data);
     gravar.rec.onstop = () => { const a = document.createElement("a"), b = new Blob(gravar.partes, { type: "video/webm" });
-      if (b.size < 1000) { gravar.rec = null; $("embRec").classList.remove("rec"); $("embRec").textContent = "Gravar vídeo"; return medTxt("a gravação saiu vazia: grave por mais tempo, mexendo no 3D"); }
+      if (b.size < 1000) { gravar.rec = null; $("embRec").classList.remove("rec"); $("embRec").textContent = T("vw.rec"); return medTxt(T("vw.emptyrec")); }
       a.href = URL.createObjectURL(b); a.download = `${n}_${ver?.id || mode}_${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.webm`.replace(/[\\/:*?"<>| ]+/g, "_");
       a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-      gravar.rec = null; $("embRec").classList.remove("rec"); $("embRec").textContent = "Gravar vídeo"; };
+      gravar.rec = null; $("embRec").classList.remove("rec"); $("embRec").textContent = T("vw.rec"); };
     // o gs3d só redesenha quando a câmera mexe: sem quadro novo o gravador sai vazio; força um quadro por volta enquanto grava
     const forca = () => { if (!gravar.rec) return; gsv?.forceRenderNextFrame?.(); requestAnimationFrame(forca); };
-    gravar.rec.start(500); requestAnimationFrame(forca); $("embRec").classList.add("rec"); $("embRec").textContent = "● Parar e baixar"; };
+    gravar.rec.start(500); requestAnimationFrame(forca); $("embRec").classList.add("rec"); $("embRec").textContent = T("vw.stop"); };
   addEventListener("pointerdown", e => { if (!e.target.closest("#embCam")) $("embCam").classList.remove("aberto"); });
 }
 window.__emb = { medir: () => medPts.map(p => p.toArray()), fontes: () => medPts.map(p => p.fonte), cur: () => cur, rec: () => gravar.partes.map(p => p.size) };  // inspeção pelos testes

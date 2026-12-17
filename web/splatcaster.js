@@ -1,5 +1,6 @@
 // SplatCaster app shell: Projects, Queue, Methods, Knowledge, Settings.
-// Data comes from the local server (dashboard.py). Detail pages (projeto, viewer, midias, plano) stay as they are.
+// Data comes from the local server (dashboard.py). This is the only page with a menu: every screen is a #route here.
+// fotos.html and viewer.html have no menu of their own and run in a frame inside #photos and #viewer.
 (async () => {
   const P = Painel, {esc} = P, $ = id => document.getElementById(id);
 
@@ -12,11 +13,13 @@
   document.documentElement.lang = lang;
   const plural = new Intl.PluralRules(lang);
   const fmt = (x, d = 0) => new Intl.NumberFormat(lang, {minimumFractionDigits: d, maximumFractionDigits: d}).format(x);
-  function t(k, v = {}) {
+  function tx(k, v = {}, f = String) {  // plain text: confirm, textContent
     let s = CUR[k] ?? EN[k] ?? k;
     if (typeof s === "object") s = s[plural.select(v.n ?? 0)] ?? s.other;
-    return s.replace(/\{(\w+)\}/g, (_, x) => x === "n" ? fmt(v.n) : esc(v[x] ?? ""));
+    return s.replace(/\{(\w+)\}/g, (_, x) => x === "n" ? fmt(v.n) : f(v[x] ?? ""));
   }
+  const t = (k, v) => tx(k, v, esc);  // HTML: values are escaped
+  window.SC = {t, tx, fmt, lang, envia: (a, b) => envia(a, b)};  // comum.js, fotos.html and viewer.html translate through this
   const hm = ts => ts ? new Intl.DateTimeFormat(lang, {hour: "2-digit", minute: "2-digit"}).format(ts * 1000) : "—";
   const rtf = new Intl.RelativeTimeFormat(lang, {numeric: "auto"});
   function rel(ts) {
@@ -72,7 +75,7 @@
   function splat(s) {  // default splat (or first), for the PSNR cell link
     const vs = s.versoes || [], v = vs.find(x => x.id === s.padrao) || vs[0];
     if (!v) return "";
-    return `viewer.html?g=${encodeURIComponent(s.group)}&n=${encodeURIComponent(s.name)}&m=splat&v=${encodeURIComponent(v.id)}${v.ply ? "&ply=" + encodeURIComponent(v.ply) : ""}`;
+    return `#viewer?g=${encodeURIComponent(s.group)}&n=${encodeURIComponent(s.name)}&m=splat&v=${encodeURIComponent(v.id)}${v.ply ? "&ply=" + encodeURIComponent(v.ply) : ""}`;
   }
   const psnr = s => {
     const v = s.psnr != null ? `${fmt(s.psnr, 1)}<small> dB</small>` : (s.versoes || []).some(x => x.html) ? "4D" : "—", u = splat(s);
@@ -88,31 +91,35 @@
   };
   const guarda = () => { for (const k of ["f", "tag", "view", "ord"]) localStorage.setItem("sc_" + k, V[k]); };
   const sel = new Set();
-  const rota = () => { const r = location.hash.slice(1).split("?")[0]; return [...ROTAS.map(x => x[0]), "settings", "project"].includes(r) ? r : "projects"; };
+  const rota = () => { const r = location.hash.slice(1).split("?")[0]; return TELA[r] ? r : "projects"; };
+  const MAE = {project: "projects", photos: "projects", viewer: "projects", plan: "knowledge", docs: "knowledge"};  // inner screens light their section in the menu
 
   // ---- frame
   function moldura() {
-    const r0 = rota(), r = r0 === "project" ? "projects" : r0;  // a project lights Projects in the menu
+    const r0 = rota(), r = MAE[r0] || r0, on = k => k === r ? ' class="on" aria-current="page"' : "";
     $("rail").innerHTML = `<a class="logo" href="#projects" title="SplatCaster"><img src="icone.svg" alt="SplatCaster"></a>`
-      + ROTAS.map(([k, i]) => `<a href="#${k}" class="${k === r ? "on" : ""}">${ic(i)}${t("nav." + k)}</a>`).join("")
-      + `<span class="sp"></span><a href="#settings" class="${r === "settings" ? "on" : ""}">${ic("cfg")}${t("nav.settings")}</a>`;
-    $("tabbar").innerHTML = `<a href="#projects" class="${r === "projects" ? "on" : ""}">${ic("proj")}${t("nav.projects")}</a>`
-      + `<a href="#queue" class="${r === "queue" ? "on" : ""}">${ic("fila")}${t("nav.queue")}</a>`
+      + ROTAS.map(([k, i]) => `<a href="#${k}"${on(k)}>${ic(i)}${t("nav." + k)}</a>`).join("")
+      + `<span class="sp"></span><a href="#settings"${on("settings")}>${ic("cfg")}${t("nav.settings")}</a>`;
+    $("tabbar").innerHTML = `<a href="#projects"${on("projects")}>${ic("proj")}${t("nav.projects")}</a>`
+      + `<a href="#queue"${on("queue")}>${ic("fila")}${t("nav.queue")}</a>`
       + `<button class="mais" data-novo aria-label="${esc(t("new_project"))}">${ic("mais")}</button>`
-      + `<a href="#methods" class="${r === "methods" ? "on" : ""}">${ic("met")}${t("nav.methods")}</a>`
-      + `<a href="#knowledge" class="${r === "knowledge" ? "on" : ""}">${ic("saber")}${t("nav.knowledge")}</a>`;
+      + `<a href="#methods"${on("methods")}>${ic("met")}${t("nav.methods")}</a>`
+      + `<a href="#knowledge"${on("knowledge")}>${ic("saber")}${t("nav.knowledge")}</a>`;
     $("mt").textContent = t("nav." + r);
+    $("mtr").innerHTML = [["agents", "ag"], ["settings", "cfg"]].map(([k, i]) => `<a href="#${k}"${on(k)} aria-label="${esc(t("nav." + k))}">${ic(i)}</a>`).join("");
     $("q").placeholder = t("search");
     $("app").classList.toggle("sem", r0 !== "projects");
-    document.title = `${r0 === "project" ? (pjCena()?.titulo || pq().get("n") || t("nav.projects")) : t("nav." + r)} · SplatCaster`;
+    $("app").classList.toggle("qd", r0 in QUADRO);
+    document.title = `${MAE[r0] === "projects" ? (pjCena()?.titulo || pq().get("n") || t("nav.projects")) : t("nav." + r0)} · SplatCaster`;
   }
 
   function status() {
-    const g = A?.gpu;
+    const g = A?.gpu, pr = A?.procs || [], dup = pr.length - new Set(pr.map(x => x.cmd)).size;  // the same command twice = one training started two times
     $("sb").innerHTML = `<span><span class="dot ${A ? "" : "s"}"></span> ${A ? t("sb.server") : t("sb.offline")}</span>`
       + (g ? `<span>${esc(g.nome.replace(/NVIDIA GeForce |Laptop GPU/g, "").trim())} <b>${g.uso} %</b></span>`
-        + `<span>VRAM <b>${fmt(g.mem_mb / 1024, 1)}/${fmt(g.mem_total_mb / 1024)} GB</b></span><span><b>${g.temp} °C</b></span>` : "")
-      + (A ? `<span>${t("sb.queue", {run: A.fila_rodando, wait: A.fila_espera})}${A.pausada ? " · " + t("q.paused") : ""}</span>` : "")
+        + `<span>VRAM <b>${fmt(g.mem_mb / 1024, 1)}/${fmt(g.mem_total_mb / 1024)} GB</b></span><span${g.temp >= 85 ? ` class="al" title="${esc(t("sb.hot"))}"` : ""}><b>${g.temp} °C</b></span>` : "")
+      + (A ? `<a href="#queue" title="${esc(t("sb.openqueue"))}">${t("sb.queue", {run: A.fila_rodando, wait: A.fila_espera})}${A.pausada ? " · " + t("q.paused") : ""}</a>` : "")
+      + (pr.length || A?.trava ? `<span${dup ? ' class="al"' : ""} title="${esc(pr.map(x => `${x.nome} (PID ${x.pid}) ${x.cmd}`).join("\n"))}">${dup ? t("sb.dup", {x: dup + 1}) : pr.length ? esc([...new Set(pr.map(x => x.nome.replace(/\.exe$/i, "")))].join(" · ")) : t("sb.lock")}</span>` : "")
       + `<span style="margin-left:auto">${esc(lang.toUpperCase())}</span>`;
   }
 
@@ -400,20 +407,31 @@
   const pjVer = s => { const vs = s.versoes || []; return vs.find(x => x.id === pq().get("v")) || vs.find(x => x.id === s.padrao) || vs[0]; };
   const tipo = v => v.html ? "a4d" : "splat";
   const dB = v => !v.html && v.psnr > 0 ? v.psnr : null;  // a 4D version has no PSNR (the study writes 0)
-  const vurl = (s, v, m) => `viewer.html?${qgn(s)}&v=${encodeURIComponent(v.id)}${v.ply ? "&ply=" + encodeURIComponent(v.ply) : ""}${m ? "&m=" + m : ""}`;
+  const vurl = (s, v, m) => `${qgn(s)}&v=${encodeURIComponent(v.id)}${v.ply ? "&ply=" + encodeURIComponent(v.ply) : ""}${m ? "&m=" + m : ""}`;
   const TIPO = {
-    splat: {cls: "ok", src: (s, v) => vurl(s, v, "splat") + "&embed=1",
-      ctl: (s, v) => `<a class="b sm" href="${esc(vurl(s, v, "splat"))}">${t("pj.full")}</a>${s.sfm === "ok" ? `<a class="b sm g" href="${esc(vurl(s, v, "colmap"))}">${t("pj.poses")}</a>` : ""}`},
+    splat: {cls: "ok", src: (s, v) => `viewer.html?${vurl(s, v, "splat")}&embed=1`,
+      ctl: (s, v) => `<a class="b sm" href="#viewer?${esc(vurl(s, v, "splat"))}">${t("pj.full")}</a>${s.sfm === "ok" ? `<a class="b sm g" href="#viewer?${esc(vurl(s, v, "colmap"))}">${t("pj.poses")}</a>` : ""}`},
     // Any4D: the study's own HTML (player and data inside the file), with its own play bar
-    a4d: {cls: "no", src: (s, v) => vurl(s, v) + "&embed=1",  // the panel player: layers, appearance, camera, record video
-      ctl: (s, v) => `<a class="b sm" href="${esc(vurl(s, v))}">${t("pj.full")}</a><a class="b sm g" href="${esc(v.html)}" target="_blank">${t("pj.newtab")}</a>`},
+    a4d: {cls: "no", src: (s, v) => `viewer.html?${vurl(s, v)}&embed=1`,  // the panel player: layers, appearance, camera, record video
+      ctl: (s, v) => `<a class="b sm" href="#viewer?${esc(vurl(s, v))}">${t("pj.full")}</a><a class="b sm g" href="${esc(v.html)}" target="_blank">${t("pj.newtab")}</a>`},
   };
   const PJ = {k: null, aba: null, mod: "", sig: {}, csv: {}};
   const pode = s => !s.externo && !s.deleted;  // study projects train outside the panel queue
+  const semCena = () => !S ? `<div class="vazio">${t("loading")}</div>`
+    : `<div class="hd"><div><a class="lbl" href="#projects">${t("nav.projects")}</a><h1>${t("pj.notfound")}</h1></div></div><div class="vazio">${t("pj.notfound_sub")}</div>`;
+  // Project | Photos | Viewer: the same three tabs on the three screens of a project
+  const abasPj = (s, on) => `<nav class="seg pjn" aria-label="${esc(s.titulo || s.name)}">${[["project", "pj.t_project"], ...(s.externo ? [] : [["photos", "pj.s1"]]), ["viewer", "pj.t_viewer"]].map(([k, x]) =>
+    `<a href="#${k}?${esc(k === on ? location.hash.split("?")[1] : qgn(s) + (k === "project" && pq().get("v") ? "&v=" + encodeURIComponent(pq().get("v")) : ""))}"${k === on ? ' class="on" aria-current="page"' : ""}>${t(x)}</a>`).join("")}</nav>`;
+  // Photos and Viewer run in a frame. The HTML depends only on the address and the title, so a poll never reloads the frame.
+  const QUADRO = {photos: ["fotos.html", "pj.s1"], viewer: ["viewer.html", "pj.t_viewer"]};
+  const quadro = k => () => {
+    const s = pjCena(); if (!s) return semCena();
+    const tit = s.titulo || s.name;
+    return `<div class="qh"><h1 class="crumb"><a href="#projects">${t("nav.projects")}</a><i>/</i><a href="#project?${esc(qgn(s))}">${esc(tit)}</a><i>/</i><span>${t(QUADRO[k][1])}</span></h1>${abasPj(s, k)}</div>
+      <iframe class="qf" src="${QUADRO[k][0]}?${esc(location.hash.split("?")[1])}" title="${esc(`${tit} · ${t(QUADRO[k][1])}`)}" allow="fullscreen; clipboard-write"></iframe>`;
+  };
   function projeto1() {  // the skeleton: changes only with the project or the open training, so polls never reload the viewer
-    if (!S) return `<div class="vazio">${t("loading")}</div>`;
-    const s = pjCena();
-    if (!s) return `<div class="hd"><div><a class="lbl" href="#projects">${t("nav.projects")}</a><h1>${t("pj.notfound")}</h1></div></div><div class="vazio">${t("pj.notfound_sub")}</div>`;
+    const s = pjCena(); if (!s) return semCena();
     const v = pjVer(s), T = v && TIPO[tipo(v)];
     const vis = v ? `<div class="vis" id="pjVis"><div class="vtl"><b title="${esc(v.id)}">${esc(v.id)}</b><span class="pill ${T.cls}">${t("type." + tipo(v))}</span>${v.id === s.padrao ? `<span class="pill">${t("pj.default_pill")}</span>` : ""}${dB(v) != null ? `<span class="pill">${fmt(dB(v), 2)} dB</span>` : ""}${v.nota ? `<small title="${esc(v.nota)}">${esc(v.nota)}</small>` : ""}</div>
         <iframe src="${esc(T.src(s, v))}" title="${esc(v.id)}" allow="fullscreen"></iframe>
@@ -443,8 +461,8 @@
     const vs = s.versoes || [], v = pjVer(s), n = vs.length, fr = s.frames, reg = s.registered, tit = s.titulo || s.name, p = pode(s);
     const ps = vs.map(dB).filter(x => x != null), melhor = ps.length ? Math.max(...ps) : null, mv = melhor != null && vs.find(x => dB(x) === melhor);
     const trab = jobs(s)[0], rodando = busy(s);
-    set("pjHd", `<div><a class="lbl" href="#projects">${t("nav.projects")} / ${esc(tit)}</a><h1>${esc(tit)}</h1></div>
-      <div class="r"><span class="es ${EST_CL[estado(s)] || ""}">${estTxt(s)}</span>${pjArq(s) ? `<button class="b" data-exp="${esc(pjArq(s))}">${ic("pasta")}${t("pj.folder")}</button>` : ""}${p ? `<button class="b p" data-treino>${ic("mais")}${t("pj.new")}</button>` : ""}</div>`);
+    set("pjHd", `<div><a class="lbl" href="#projects">${t("nav.projects")}</a><h1>${esc(tit)}</h1></div>
+      <div class="r">${abasPj(s, "project")}<span class="es ${EST_CL[estado(s)] || ""}">${estTxt(s)}</span>${pjArq(s) ? `<button class="b" data-exp="${esc(pjArq(s))}">${ic("pasta")}${t("pj.folder")}</button>` : ""}${p ? `<button class="b p" data-treino>${ic("mais")}${t("pj.new")}</button>` : ""}</div>`);
     const poses = s.sfm === "ok" ? [`${fmt(reg ?? 0)}/${fmt(fr ?? 0)}`, "COLMAP"] : s.sfm === "fail" ? [t("pj.failed"), t("pj.reg", {reg: fmt(reg ?? 0), n: fmt(fr ?? 0)})]
       : s.sfm === "rodando" ? [t("pj.running"), "COLMAP"] : ["—", t(s.externo ? "pj.outside" : "pj.notrun")];
     const treino = rodando || trab ? [t(rodando ? "pj.running" : "pj.queued"), trab ? t("step." + trab.etapa) + (trab.preset ? " · " + trab.preset : "") : ""]
@@ -452,7 +470,7 @@
       : ["—", t(p ? "pj.choose" : "pj.outside")];
     const pad = vs.find(x => x.id === s.padrao);
     const et = [
-      ["pj.s1", fr != null ? fmt(fr) : "—", fr != null ? (s.fora ? t("pj.out", {n: s.fora}) : t(s.kind === "video" ? "pj.frames" : "pj.photos_d")) : t("pj.nophotos"), !s.externo && `fotos.html?${qgn(s)}`, fr == null],
+      ["pj.s1", fr != null ? fmt(fr) : "—", fr != null ? (s.fora ? t("pj.out", {n: s.fora}) : t(s.kind === "video" ? "pj.frames" : "pj.photos_d")) : t("pj.nophotos"), !s.externo && `#photos?${qgn(s)}`, fr == null],
       ["pj.s2", ...poses, null, s.sfm !== "ok"],
       ["pj.s3", ...treino, null, !n && !rodando && !trab, p && !n && s.sfm === "ok" && !rodando && !trab],
       ["pj.s4", pad ? pad.id : "—", pad ? t("pj.default") : t("pj.after"), null, !pad],
@@ -468,7 +486,7 @@
     if (!abas.some(a => a.k === PJ.aba)) PJ.aba = abas[0]?.k;
     const a = abas.find(a => a.k === PJ.aba);
     set("pjAb", !a ? "" : `<div class="abas" role="tablist">${abas.map(x => `<button class="aba ${x === a ? "on" : ""}" role="tab" aria-selected="${x === a}" data-aba="${esc(x.k)}">${esc(x.nome)} <em>${fmt(x.n)}</em></button>`).join("")}</div>
-      ${a.k === "fotos" ? `<div class="card pjf"><div><b>${t("photos", {n: fr})}</b><div class="sub">${t("pj.photos_tab")}</div></div><a class="b" href="fotos.html?${qgn(s)}">${t("pj.open_photos")}</a></div>`
+      ${a.k === "fotos" ? `<div class="card pjf"><div><b>${t("photos", {n: fr})}</b><div class="sub">${t("pj.photos_tab")}</div></div><a class="b" href="#photos?${qgn(s)}">${t("pj.open_photos")}</a></div>`
         : `${a.g.nota ? `<p class="sub">${esc(a.g.nota)}</p>` : ""}<div class="gr">${a.g.itens.map(i => item(s, i)).join("")}</div>`}`);
     for (const el of document.querySelectorAll("#pjAb [data-csv]")) if (PJ.csv[el.dataset.csv] == null)
       fetch(el.dataset.csv).then(r => r.ok ? r.text() : Promise.reject(r.status)).then(tx => {
@@ -486,14 +504,14 @@
   }
 
   // ---- render
-  const TELA = {projects: projetos, queue: fila, methods: metodos, knowledge: saber, agents: agentes, settings: ajustes, project: projeto1};
+  const TELA = {projects: projetos, queue: fila, methods: metodos, knowledge: saber, agents: agentes, settings: ajustes, project: projeto1, photos: quadro("photos"), viewer: quadro("viewer")};
   let sig = "";
   const campo = e => Object.keys(e.form.dataset)[0] + "." + e.name;
   document.addEventListener("change", e => { const o = e.target.matches?.("[data-modelo] [name=prov]") && e.target.selectedOptions[0]; if (o) e.target.form.url.value = o.dataset.url; });
   function render(force) {
     const r = rota(), html = TELA[r](), ag = agora(), s = r + html + ag;
     // project: a forced redraw keeps the skeleton (and the viewer) when it did not change; the parts update below
-    if ((!force || r === "project") && s === sig) { if (r === "project") pjParciais(force); return selbar(); }
+    if ((!force || r === "project" || r in QUADRO) && s === sig) { if (r === "project") pjParciais(force); return selbar(); }
     sig = s; PJ.sig = {};
     // a background redraw (poll, data load) keeps what the user typed and where the caret was; a user action (force) does not
     const ae = document.activeElement, foco = !force && ae?.form && $("main").contains(ae) && campo(ae), car = foco && [ae.selectionStart, ae.selectionEnd];
@@ -764,6 +782,8 @@
   addEventListener("keydown", e => {
     if (e.key === "Escape") { fecha(); $("pjVis")?.classList.remove("cheia"); if (sel.size) { sel.clear(); render(true); } }
     if (e.key === "k" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $("q").focus(); }
+    if (e.altKey && !e.ctrlKey && /^[1-6]$/.test(e.key)) { e.preventDefault(); location.hash = [...ROTAS.map(x => x[0]), "settings"][e.key - 1]; }
+    if (e.key.toLowerCase() === "f" && !e.ctrlKey && !e.altKey && !e.metaKey && !e.target.closest?.("input,textarea,select,dialog,[contenteditable]")) location.hash = "queue";
   });
 
   // ---- new project: drop photos anywhere on Projects, or the + button

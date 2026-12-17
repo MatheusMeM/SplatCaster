@@ -422,3 +422,18 @@ body.arrastando .main{outline:2px dashed var(--pri);outline-offset:-8px}
 /* terminal of the Agents page */
 .ccard{margin-bottom:14px;display:flex;flex-direction:column;gap:10px;align-items:flex-start} .ccard>*{max-width:100%} .cch{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:30px}
 .ccard a{color:var(--pri)} #ccterm{width:100%;height:min(62vh,640px);background:#050505;border:1px solid var(--l18);border-radius:9px;padding:8px;box-sizing:border-box;overflow:hidden} .ccx{height:100%} .ccn{font-size:12.5px}
+/* Photos and Viewer: the page runs in a frame that fills the main area; menu, top bar and status bar stay */
+.sb a:hover{color:var(--fg)} .sb .al,.sb .al b{color:var(--warn)}
+.seg.pjn a{height:38px;padding:0 14px;font-size:13px} .seg.pjn a:hover:not(.on){color:var(--fg)}
+.app.qd .main{padding:0;gap:0;overflow:hidden}
+.qh{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px 22px;border-bottom:1px solid var(--l18)}
+.crumb{display:flex;align-items:center;gap:10px;min-width:0;font:500 18px/1.2 var(--display);letter-spacing:0}
+.crumb a{color:var(--body);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0} .crumb a:hover{color:var(--fg)} .crumb a:first-child{flex:none}
+.crumb i{font-style:normal;color:var(--dim)} .crumb span{white-space:nowrap}
+.main>.qf{flex:1 1 0;min-height:0;width:100%;border:0;background:#000}
+#mtr{margin-left:auto;display:flex;gap:4px} #mtr a{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;color:var(--label)} #mtr a.on{color:var(--pri);background:var(--tpri2)}
+@media (max-width:760px){
+ .app.qd .main{height:calc(100dvh - 132px)}
+ .qh{flex-direction:column;align-items:stretch;gap:8px;padding:10px 16px} .crumb{font-size:16px}
+ .seg.pjn a{flex:1;justify-content:center} .pj .hd .r:has(.pjn){display:flex!important;flex-wrap:wrap;margin-left:0}
+}
