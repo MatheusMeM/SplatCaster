@@ -250,8 +250,8 @@ document.body.classList.add("sel");  // seleção é o modo único: clique nunca
 function selBar(){
   for(const n of [...sel]) if(!D.itens.some(i=>i.name===n)) sel.delete(n);
   const n=sel.size, t=travada();
-  $("sb").classList.add("on");
-  $("sbN").innerHTML=n?H("sel.n",{n}):H("ph.selhint");
+  $("sb").classList.toggle("on",!!n);
+  $("sbN").innerHTML=H("sel.n",{n});
   ["sbTira","sbVolta","sbDel","sbLimpa"].forEach(id=>$(id).disabled=!n||(t&&id!=="sbLimpa"));
 }
 function selMarca(n,v){ v?sel.add(n):sel.delete(n); const k=vis.findIndex(i=>i.name===n); document.querySelector(`.tile[data-k="${k}"]`)?.classList.toggle("sel-on",v); }

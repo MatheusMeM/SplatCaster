@@ -28,7 +28,7 @@ html,body{height:100%;overflow:hidden;font-size:13px}
 .btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
 .btns button{min-width:84px}
 .ctl label:has(select){display:grid;grid-template-columns:auto minmax(0,1fr)}
-#vSel{max-width:100%;text-overflow:ellipsis}
+#vSel{max-width:100%;text-overflow:ellipsis;font:13px var(--sans);background:#000;color:var(--fg);border:1px solid var(--l18);border-radius:8px;padding:6px 8px} #vSel:disabled{opacity:1;appearance:none;color:var(--body)} #vBox~.btn,#vBox+*{margin-top:8px}
 .ctl select{flex:1;min-width:0;width:100%;font:13px var(--sans);background:#000;color:var(--fg);border:1px solid var(--l18);border-radius:8px;padding:6px 8px}
 #keys{padding-left:16px;margin:8px 0;font:11px var(--mono);color:var(--body)}
 details summary{cursor:pointer;font:500 12px var(--sans);color:var(--body);margin-top:12px}
