@@ -460,9 +460,31 @@
   }
   function tudo() { moldura(); status(); render(true); }
 
-  async function pollState() {
-    try { [S, TG] = await Promise.all([P.get("/api/state"), P.get("/api/tags")]); } catch (e) {}
+  let nS = 0, uS = 0;
+  async function pollState() {  // /api/state takes ~3 s: an older answer that arrives late must not undo a newer one
+    const k = ++nS;
+    try { const r = await Promise.all([P.get("/api/state"), P.get("/api/tags")]); if (k < uS) return; uS = k; [S, TG] = r; } catch (e) {}
     render();
+  }
+  // Queueing: a modal veil from the click until the new state is on screen, so a second click cannot queue again
+  const CARR = {
+    bola: `<svg class="cbola" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="26"/><g><circle cx="32" cy="6" r="5"/></g></svg>`,
+    fi: `<svg class="cfi" viewBox="572 -6 334 224" aria-hidden="true"><mask id="cfiM" maskUnits="userSpaceOnUse" x="532" y="-46" width="414" height="304"><path fill="#fff" d="M532-46h414v304h-414z"/><path stroke="#000" stroke-width="13" d="M794.59,131.28c-9.96,1.25-30.59,2.01-46.08,1.7-15.09-3.18-35.45,6.11-45.48,20.75-2.54,3.44-7.09,11.15-10.18,17.21-3.79,9.85-16.24,15.9-27.81,13.51-3.6-.74-5.76-4.76-4.22-8.41l19.62-46.6,22.85-54.68c3.21-7.69,9.6-13,18.36-13h101.12c3.74-.12,6.86,2.64,6.97,6.17.12,3.71-2.44,6.44-6.43,6.59l-59.61,2.32c-8.98.24-18.01,7.85-20.16,16.99-2.37,6.58,1.12,15.83,7.79,20.67,4.39,3.18,9.87,4.9,15.48,4.79l29.12-.55c1.8-.1,3.99.79,4.9,1.99,1.04,1.21,1.32,3.7.61,5.56-.69,2.43-3.75,4.66-6.84,4.98"/></mask>
+      <g mask="url(#cfiM)"><g transform="translate(738.6 129.8)"><g class="osc"><g transform="rotate(14)"><ellipse rx="154.2" ry="62.7"/><ellipse class="luz" rx="154.2" ry="62.7" pathLength="100"/></g></g></g></g>
+      <path d="M794.59,131.28c-9.96,1.25-30.59,2.01-46.08,1.7-15.09-3.18-35.45,6.11-45.48,20.75-2.54,3.44-7.09,11.15-10.18,17.21-3.79,9.85-16.24,15.9-27.81,13.51-3.6-.74-5.76-4.76-4.22-8.41l19.62-46.6,22.85-54.68c3.21-7.69,9.6-13,18.36-13h101.12c3.74-.12,6.86,2.64,6.97,6.17.12,3.71-2.44,6.44-6.43,6.59l-59.61,2.32c-8.98.24-18.01,7.85-20.16,16.99-2.37,6.58,1.12,15.83,7.79,20.67,4.39,3.18,9.87,4.9,15.48,4.79l29.12-.55c1.8-.1,3.99.79,4.9,1.99,1.04,1.21,1.32,3.7.61,5.56-.69,2.43-3.75,4.66-6.84,4.98"/><circle cx="730.7" cy="20.9" r="20.9"/></svg>`,
+  };
+  let enviando = false;
+  async function envia(titulo, fn) {
+    if (enviando) return;
+    enviando = true;
+    const d = $("carr");
+    $("carrS").innerHTML = CARR[localStorage.getItem("sc_carr") || "fi"]; $("carrT").textContent = titulo; $("carrD").textContent = t("pj.sending");
+    d.oncancel = e => e.preventDefault();
+    d.showModal();
+    let erro = null;
+    try { await fn(); fecha(); $("carrD").textContent = t("pj.sent"); await pollState(); } catch (x) { erro = x; }
+    d.close(); enviando = false;
+    if (erro) { alert(erro.message); pollState(); }
   }
   async function pollAgora() { try { A = await P.get("/api/agora"); } catch (e) { A = null; } status(); }
   let tc = null;
@@ -559,14 +581,13 @@
     const ch = el.closest("[data-cheia]");
     if (ch) { ch.textContent = t($("pjVis").classList.toggle("cheia") ? "pj.exitfull" : "pj.fullscreen"); return; }
     if (el.closest("[data-rodar]")) {
-      const s = pjCena(); if (!s) return;
+      const s = pjCena(); if (!s || enviando) return;
       const q = qgn(s), m = PJ.mod;
       if (!confirm(t("pj.runconfirm", {m: m || t("pj.recipe"), p: s.titulo || s.name}) + (!m && s.train === "ok" ? " " + t("pj.replace") : ""))) return;
-      try {
+      return envia(`${s.titulo || s.name} · ${m || t("pj.recipe")}`, async () => {
         if (m) await P.api(`/api/fila?${q}&etapa=teste&preset=${encodeURIComponent(m)}`);
         else { if (s.sfm !== "ok") await P.api(`/api/fila?${q}&etapa=colmap`); await P.api(`/api/fila?${q}&etapa=lichtfeld`); }
-      } catch (x) { return alert(x.message); }
-      fecha(); return pollState();
+      });
     }
     const row = el.closest("[data-href]"); if (row && !el.closest("a,button")) return location.href = row.dataset.href;
     const lg = el.closest("[data-lang]"); if (lg) { localStorage.setItem("sc_lang", lg.dataset.lang); return location.reload(); }
@@ -604,10 +625,13 @@
     if (cn) { if (!confirm(t("q.confirmcancel"))) return; try { await P.cancelar(cn.dataset.cancel); } catch (x) { alert(x.message); } return pollFila(); }
     if (el.closest("[data-run]")) {
       const L = [...sel].map(acha).filter(s => s && livre(s) && s.frames >= 3);
-      if (!L.length || !confirm(t("sel.runconfirm", {n: L.length, list: L.map(s => s.titulo || s.name).join(", ")}))) return;
-      for (const s of L) { const q = `g=${encodeURIComponent(s.group)}&n=${encodeURIComponent(s.name)}`;
-        try { await P.api(`/api/fila?${q}&etapa=colmap`); await P.api(`/api/fila?${q}&etapa=lichtfeld`); } catch (x) { alert(`${s.name}: ${x.message}`); } }
-      sel.clear(); return pollState();
+      if (enviando || !L.length || !confirm(t("sel.runconfirm", {n: L.length, list: L.map(s => s.titulo || s.name).join(", ")}))) return;
+      return envia(t("sel.n", {n: L.length}), async () => {
+        const erros = [];
+        for (const s of L) { const q = `g=${encodeURIComponent(s.group)}&n=${encodeURIComponent(s.name)}`;
+          try { await P.api(`/api/fila?${q}&etapa=colmap`); await P.api(`/api/fila?${q}&etapa=lichtfeld`); } catch (x) { erros.push(`${s.name}: ${x.message}`); } }
+        sel.clear(); if (erros.length) throw new Error(erros.join("\n"));
+      });
     }
     if (el.closest("[data-del]")) {
       const L = [...sel].map(acha).filter(s => s && livre(s));
