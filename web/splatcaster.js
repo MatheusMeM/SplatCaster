@@ -938,7 +938,8 @@
     const ci = el.closest("[data-cancinst]");
     if (ci) { ci.disabled = true; try { await P.api(`/api/plugins/cancelar?id=${encodeURIComponent(ci.dataset.cancinst)}`); } catch (x) { alert(x.message); } await carregaMetodos(); return rota() === "setup" ? carregaMotores() : undefined; }
     if (el.closest("[data-depois]")) {  // "not now" also stops any download in progress
-      for (const m of MT.cat?.plugins || []) if (m.status === "instalando") try { await P.api(`/api/plugins/cancelar?id=${encodeURIComponent(m.id)}`); } catch (x) {}
+      const cat = await P.api("/api/metodos").catch(() => ({}));
+      for (const m of cat.plugins || []) if (m.status === "instalando") try { await P.api(`/api/plugins/cancelar?id=${encodeURIComponent(m.id)}`); } catch (x) {}
       MT.cat = null; location.hash = "projects"; return; }
     const apt = el.closest("[data-aponta]");
     if (apt) { const k = apt.dataset.aponta, c = window.splatcaster ? await window.splatcaster.escolhe(nomeMotor(k)) : prompt(t("su.path", {m: nomeMotor(k)}));  // the browser has no file path: only the app has the picker

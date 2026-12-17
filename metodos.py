@@ -260,12 +260,15 @@ def _instala(m):
                 return
             if rc:
                 raise RuntimeError(f"passo {k} saiu com código {rc}; veja {log}")
-        if m.get("nativo") == "colmap" and "colmap" in motores.faltando():  # o caminho antigo do splatcaster.json não existe mais
-            motores.usar("colmap", d / "env")
-        if m.get("nativo") and not instalado(m):
-            raise RuntimeError(f"instalou, mas o programa não apareceu; veja {log}")
-        (d / "instalado.json").write_text(json.dumps(dict(id=m["id"], quando=time.strftime("%Y-%m-%d %H:%M"))), encoding="utf8")
-        _instalando.pop(m["id"], None)
+        with _trava:  # um cancelar que chega agora não apaga a pasta no meio do fechamento
+            if _instalando.get(m["id"]) == "cancelando":
+                return
+            if m.get("nativo") == "colmap" and "colmap" in motores.faltando():  # o caminho antigo do splatcaster.json não existe mais
+                motores.usar("colmap", d / "env")
+            if m.get("nativo") and not instalado(m):
+                raise RuntimeError(f"instalou, mas o programa não apareceu; veja {log}")
+            (d / "instalado.json").write_text(json.dumps(dict(id=m["id"], quando=time.strftime("%Y-%m-%d %H:%M"))), encoding="utf8")
+            _instalando.pop(m["id"], None)
     except Exception as e:
         if _instalando.get(m["id"]) != "cancelando":
             _instalando[m["id"]] = f"erro: {e}"
