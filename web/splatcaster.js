@@ -467,20 +467,40 @@
     render();
   }
   // Queueing: a modal veil from the click until the new state is on screen, so a second click cannot queue again
-  const CARR = {
-    bola: `<svg class="cbola" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="26"/><g><circle cx="32" cy="6" r="5"/></g></svg>`,
-    fi: `<svg class="cfi" viewBox="572 -6 334 224" aria-hidden="true"><mask id="cfiM" maskUnits="userSpaceOnUse" x="532" y="-46" width="414" height="304"><path fill="#fff" d="M532-46h414v304h-414z"/><path stroke="#000" stroke-width="13" d="M794.59,131.28c-9.96,1.25-30.59,2.01-46.08,1.7-15.09-3.18-35.45,6.11-45.48,20.75-2.54,3.44-7.09,11.15-10.18,17.21-3.79,9.85-16.24,15.9-27.81,13.51-3.6-.74-5.76-4.76-4.22-8.41l19.62-46.6,22.85-54.68c3.21-7.69,9.6-13,18.36-13h101.12c3.74-.12,6.86,2.64,6.97,6.17.12,3.71-2.44,6.44-6.43,6.59l-59.61,2.32c-8.98.24-18.01,7.85-20.16,16.99-2.37,6.58,1.12,15.83,7.79,20.67,4.39,3.18,9.87,4.9,15.48,4.79l29.12-.55c1.8-.1,3.99.79,4.9,1.99,1.04,1.21,1.32,3.7.61,5.56-.69,2.43-3.75,4.66-6.84,4.98"/></mask>
-      <g mask="url(#cfiM)"><g transform="translate(738.6 129.8)"><g class="osc"><g transform="rotate(14)"><ellipse rx="154.2" ry="62.7"/><ellipse class="luz" rx="154.2" ry="62.7" pathLength="100"/></g></g></g></g>
-      <path d="M794.59,131.28c-9.96,1.25-30.59,2.01-46.08,1.7-15.09-3.18-35.45,6.11-45.48,20.75-2.54,3.44-7.09,11.15-10.18,17.21-3.79,9.85-16.24,15.9-27.81,13.51-3.6-.74-5.76-4.76-4.22-8.41l19.62-46.6,22.85-54.68c3.21-7.69,9.6-13,18.36-13h101.12c3.74-.12,6.86,2.64,6.97,6.17.12,3.71-2.44,6.44-6.43,6.59l-59.61,2.32c-8.98.24-18.01,7.85-20.16,16.99-2.37,6.58,1.12,15.83,7.79,20.67,4.39,3.18,9.87,4.9,15.48,4.79l29.12-.55c1.8-.1,3.99.79,4.9,1.99,1.04,1.21,1.32,3.7.61,5.56-.69,2.43-3.75,4.66-6.84,4.98"/><circle cx="730.7" cy="20.9" r="20.9"/></svg>`,
-  };
+  const CORPO = `<path d="M794.59,131.28c-9.96,1.25-30.59,2.01-46.08,1.7-15.09-3.18-35.45,6.11-45.48,20.75-2.54,3.44-7.09,11.15-10.18,17.21-3.79,9.85-16.24,15.9-27.81,13.51-3.6-.74-5.76-4.76-4.22-8.41l19.62-46.6,22.85-54.68c3.21-7.69,9.6-13,18.36-13h101.12c3.74-.12,6.86,2.64,6.97,6.17.12,3.71-2.44,6.44-6.43,6.59l-59.61,2.32c-8.98.24-18.01,7.85-20.16,16.99-2.37,6.58,1.12,15.83,7.79,20.67,4.39,3.18,9.87,4.9,15.48,4.79l29.12-.55c1.8-.1,3.99.79,4.9,1.99,1.04,1.21,1.32,3.7.61,5.56-.69,2.43-3.75,4.66-6.84,4.98"/><circle cx="730.7" cy="20.9" r="20.9"/>`;
+  // FI logo, the ring spins around the F like a hula hoop: same motion as the reel intro (3D circle seen from the side), in a loop
+  function bambole(el) {
+    el.innerHTML = `<svg class="cfi" viewBox="538 -8 386 220" aria-hidden="true"><clipPath id="cfiC">${CORPO}</clipPath><path class="an"/><g class="co">${CORPO}</g><g clip-path="url(#cfiC)"><path class="fo"/></g><path class="an"/></svg>`;
+    const [tras, frente] = el.querySelectorAll(".an"), folga = el.querySelector(".fo"), gira = [el.querySelector(".co"), ...el.querySelectorAll("clipPath>*")];
+    const A = 143.6, C = [731.1, 119.8], E1 = [.9711, .2385, 0], E2 = [-.0691, .2813, .9571], N = 120, TAU = 2 * Math.PI;
+    const quadro = (env, fi, queda) => {  // env 0 = the logo at rest
+      const c = Math.cos(fi), s = Math.sin(fi), x = Math.cos(fi + .9), y = Math.sin(fi + .9), g = .25 * env, cg = Math.cos(g), sg = Math.sin(g);
+      const roda = v => { const k = (x * v[0] + y * v[1]) * (1 - cg); return [v[0] * cg + y * v[2] * sg + x * k, v[1] * cg - x * v[2] * sg + y * k, v[2] * cg + (x * v[1] - y * v[0]) * sg]; };  // tilt of the ring plane
+      const a = roda(E1), b = roda(E2), o = .26 * A * env, dx = C[0] + o * (c * E1[0] + s * E2[0]), dy = C[1] + o * (c * E1[1] + s * E2[1]) + .05 * A * env * Math.sin(2 * fi) - queda * A;
+      const ini = Math.atan2(-a[2], b[2]);  // z = 0 here; the next half turn is in front
+      const arco = k => "M" + Array.from({length: N / 2 + 1}, (_, i) => { const t = ini + k * Math.PI + i / N * TAU, u = Math.cos(t), v = Math.sin(t); return (dx + A * (u * a[0] + v * b[0])).toFixed(1) + " " + (dy + A * (u * a[1] + v * b[1])).toFixed(1); }).join("L");
+      const f = arco(0), t = arco(1);
+      tras.setAttribute("d", env ? t : t + f); frente.setAttribute("d", env ? f : ""); folga.setAttribute("d", env ? f : "");
+      for (const e of gira) e.setAttribute("transform", `rotate(${(5.5 * env * c).toFixed(2)} 670.6 184.7)`);  // the hip goes against the ring, the foot stays
+    };
+    if (matchMedia("(prefers-reduced-motion:reduce)").matches) return quadro(0, 0, 0);
+    let t0 = null;
+    const passo = t => {
+      if (!el.isConnected || !$("carr").open) return;
+      t0 ??= t; const s = (t - t0) / 1000, q = Math.min(s / .4, 1);
+      quadro(1, Math.PI + TAU * 1.3 * s, .9 * (1 - q * q * (3 - 2 * q)));
+      requestAnimationFrame(passo);
+    };
+    quadro(1, Math.PI, .9); requestAnimationFrame(passo);
+  }
   let enviando = false;
   async function envia(titulo, fn) {
     if (enviando) return;
     enviando = true;
     const d = $("carr");
-    $("carrS").innerHTML = CARR[localStorage.getItem("sc_carr") || "fi"]; $("carrT").textContent = titulo; $("carrD").textContent = t("pj.sending");
+    $("carrT").textContent = titulo; $("carrD").textContent = t("pj.sending");
     d.oncancel = e => e.preventDefault();
-    d.showModal();
+    d.showModal(); bambole($("carrS"));
     let erro = null;
     try { await fn(); fecha(); $("carrD").textContent = t("pj.sent"); await pollState(); } catch (x) { erro = x; }
     d.close(); enviando = false;

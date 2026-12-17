@@ -407,21 +407,15 @@ body.arrastando .main{outline:2px dashed var(--pri);outline-offset:-8px}
  .pjd{top:12px}
 }
 /* queueing veil: from the click on Run training until the new state is on screen */
-.carr{border:1px solid var(--l30);border-radius:14px;background:#0d0d0d;box-shadow:0 20px 60px rgba(0,0,0,.6);color:var(--fg);padding:26px 32px 24px;width:min(380px,calc(100vw - 32px));text-align:center}
+.carr{overflow:hidden;border:1px solid var(--l30);border-radius:14px;background:#0d0d0d;box-shadow:0 20px 60px rgba(0,0,0,.6);color:var(--fg);padding:26px 32px 24px;width:min(380px,calc(100vw - 32px));text-align:center}
 .carr[open]{display:grid;justify-items:center;gap:6px;animation:surge .15s ease-out}
 .carr::backdrop{background:rgba(0,0,0,.62);animation:surge .15s ease-out}
 .carr:focus{outline:none}
 .carr b{font:500 18px/1.3 var(--display);overflow-wrap:anywhere}
 #carrS{height:132px;display:grid;place-items:center;margin-bottom:10px}
-.cbola{width:72px;height:72px;overflow:visible}
-.cbola>circle{fill:none;stroke:var(--l18);stroke-width:2}
-.cbola g{fill:var(--pri);transform-origin:32px 32px;animation:gira 1.1s linear infinite}
-.cfi{width:196px;fill:var(--fg);overflow:visible}
-.cfi ellipse{fill:none;stroke:var(--fg);stroke-width:5.6}
-.cfi .luz{stroke:var(--pri);stroke-width:8;stroke-linecap:round;stroke-dasharray:9 91;animation:orbita 1.8s linear infinite}
-.cfi .osc{animation:balanca 1.8s ease-in-out infinite alternate}
+.cfi{height:132px;fill:var(--fg);overflow:visible}
+.cfi .an,.cfi .fo{fill:none;stroke:var(--fg);stroke-width:9.6;stroke-linecap:round}
+.cfi .fo{stroke:#0d0d0d;stroke-width:21}
+.cfi .co{stroke:#0d0d0d;stroke-width:12;paint-order:stroke}
 @keyframes surge{from{opacity:0}}
-@keyframes gira{to{transform:rotate(1turn)}}
-@keyframes orbita{to{stroke-dashoffset:-100}}
-@keyframes balanca{from{transform:rotate(-9deg) scaleY(.86)}to{transform:rotate(9deg) scaleY(1.1)}}
-@media (prefers-reduced-motion:reduce){.cbola g,.cfi .osc{animation:none}.cfi .luz{animation:p 2s infinite}.cbola g circle{animation:p 2s infinite}}
+@media (prefers-reduced-motion:reduce){.cfi .an{animation:p 2s infinite}}
