@@ -223,7 +223,7 @@ def fontes(D):
                f"failed: {j.get('erro') or ''}\n" + "\n".join(linhas), f"/log?{q(j['g'], j['n'])}{'&e=train' if log == 'train.log' else ''}")
     for x in licoes():
         yield "lesson", x["texto"][:80], f"{x['texto']} {x.get('n') or ''} {x.get('prova') or ''}", x.get("prova") or (
-            f"projeto.html?{q(x['g'], x['n'])}" if x.get("g") and x.get("n") else "#knowledge")
+            f"#project?{q(x['g'], x['n'])}" if x.get("g") and x.get("n") else "#knowledge")
     for x in papers():
         yield "paper", x["titulo"], f"{x['titulo']} · {x['status']} · {x.get('nota') or ''} · {x.get('resumo') or ''}", x["url"]
     for d in D.plano.documentos():
@@ -236,7 +236,7 @@ def fontes(D):
             continue
         for par in re.split(r"\n\s*\n", txt):
             if par.strip():
-                yield "doc", d["nome"], par.strip(), f"plano.html#doc={urllib.parse.quote(d['p'])}"
+                yield "doc", d["nome"], par.strip(), f"#docs?p={urllib.parse.quote(d['p'])}"
 
 
 def _trecho(txt, ts, n=260):
