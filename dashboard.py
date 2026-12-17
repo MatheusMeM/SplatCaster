@@ -1,7 +1,7 @@
 """Dashboard local: estado do COLMAP/treino de todas as cenas + visualizador 3D.
 http://127.0.0.1:8765  (só localhost)
 """
-import io, json, math, re, shutil, subprocess, sys, tempfile, threading, time, unicodedata
+import io, json, math, os, re, shutil, subprocess, sys, tempfile, threading, time, unicodedata
 from concurrent.futures import ThreadPoolExecutor
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from pathlib import Path
@@ -15,9 +15,10 @@ import plano  # aba Plano: estado.md, documentos .md, processos e GPU
 import saber  # lições, papers, Ask
 import mcp_server  # /mcp para agentes
 import modelo  # o modelo de IA do próprio usuário
+import terminal  # o Claude Code do PC da pessoa, num terminal
 
 HERE = Path(__file__).parent
-PORT = 8765
+PORT = int(os.environ.get("SPLATCASTER_PORT") or 8765)  # outra porta só para testar uma segunda cópia
 SPLAT_REPAIR = Path(R.CFG["splat_repair"])
 
 
@@ -1477,7 +1478,8 @@ class H(SimpleHTTPRequestHandler):
                 return self.send_json(dict(licoes=saber.licoes()))
             if u.path == "/api/agentes":
                 return self.send_json(dict(url=f"http://127.0.0.1:{PORT}/mcp", versoes=mcp_server.VERSOES, log=mcp_server.log_recente(),
-                                           tools=[dict(name=f[0], title=f[1], tipo=f[5]) for f in mcp_server.FERRAMENTAS]))
+                                           tools=[dict(name=f[0], title=f[1], tipo=f[5]) for f in mcp_server.FERRAMENTAS],
+                                           terminal=terminal.estado()))
             if u.path == "/api/modelo":
                 return self.send_json(dict(modelo.publico(), provedores=modelo.PROVEDORES, tools=[f[0] for f in modelo.permitidas(modelo.ler())]))
             if u.path == "/api/modelo/lista":
@@ -1549,6 +1551,17 @@ class H(SimpleHTTPRequestHandler):
                 return self.send_json(modelo.testar())
             if u.path == "/api/chat":
                 return self.send_json(modelo.conversar(sys.modules[__name__], json.loads(body or b"{}").get("historico") or []))
+            if u.path == "/api/terminal/saida":  # fluxo contínuo; por POST, para passar pela checagem de Host e X-Painel acima
+                self.send_response(200)
+                self.send_header("Content-Type", "text/plain; charset=utf-8")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                try:
+                    return terminal.saida(self.wfile.write)
+                except OSError:  # a página fechou; a sessão continua
+                    return
+            if u.path.startswith("/api/terminal/"):
+                return self.send_json(terminal.post(u.path.rsplit("/", 1)[-1], json.loads(body or b"{}"), PORT, sys.modules[__name__]))
             if u.path == "/api/licoes/apagar":
                 return self.send_json(saber.licao_apagar(q["id"]))
             if u.path == "/api/papers":
@@ -1634,7 +1647,7 @@ if __name__ == "__main__":
     ThreadingHTTPServer.allow_reuse_address = False
     ThreadingHTTPServer.request_queue_size = 128  # o padrão (5) recusa conexões quando a página abre muitos arquivos juntos
     srv = ThreadingHTTPServer(("127.0.0.1", PORT), H)
-    (R.ROOT / "dashboard.pid").write_text(str(__import__("os").getpid()))  # a bandeja encerra o servidor por este PID
+    (R.ROOT / "dashboard.pid").write_text(str(os.getpid()))  # a bandeja encerra o servidor por este PID
     print(f"dashboard em http://127.0.0.1:{PORT}", flush=True)
     threading.Thread(target=fila_loop, daemon=True).start()
     srv.serve_forever()

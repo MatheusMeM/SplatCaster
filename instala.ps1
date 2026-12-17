@@ -1,5 +1,5 @@
 # SplatCaster: instalação, rodar uma vez.
-#   1. pystray, pillow_heif e markdown via pip no Python escolhido (padrão C:\Python313).
+#   1. pystray, pillow_heif, markdown e pywinpty (terminal da página Agents) via pip no Python escolhido (padrão C:\Python313).
 #      Outra máquina: .\instala.ps1 -Py C:\Python314\python.exe  (caminhos locais em splatcaster.json)
 #   2. <pasta do SplatCaster>\painel.ico, gerado pelo próprio painel.pyw.
 #   3. Atalho "SplatCaster.lnk" na área de trabalho -> pythonw.exe <pasta do SplatCaster>\painel.pyw
@@ -10,7 +10,7 @@ $py  = $Py
 $pyw = Join-Path (Split-Path $Py) 'pythonw.exe'
 $dir = $PSScriptRoot
 
-& $py -m pip install pystray pillow_heif markdown
+& $py -m pip install pystray pillow_heif markdown pywinpty
 if ($LASTEXITCODE -ne 0) { throw 'pip falhou' }
 
 & $py "$dir\painel.pyw" --ico
