@@ -294,6 +294,8 @@
  "pj.missing": "model not downloaded: see Methods",
  "pj.need3": "Needs at least 3 photos.",
  "pj.busy": "This project already has a step running or queued.",
+ "pj.sending": "Adding to the queue…",
+ "pj.sent": "Queued. Updating the project…",
  "pj.runconfirm": "Queue {m} for {p}?",
  "pj.replace": "This replaces the project's main splat.",
  "pj.full": "Open full viewer",

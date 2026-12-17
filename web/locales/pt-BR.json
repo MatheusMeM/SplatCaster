@@ -294,6 +294,8 @@
  "pj.missing": "modelo não baixado: veja Métodos",
  "pj.need3": "Precisa de pelo menos 3 fotos.",
  "pj.busy": "Este projeto já tem um passo rodando ou na fila.",
+ "pj.sending": "Colocando na fila…",
+ "pj.sent": "Na fila. Atualizando o projeto…",
  "pj.runconfirm": "Pôr {m} na fila para {p}?",
  "pj.replace": "Isso substitui o splat principal do projeto.",
  "pj.full": "Abrir visualizador completo",

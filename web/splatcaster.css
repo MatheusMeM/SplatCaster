@@ -406,3 +406,16 @@ body.arrastando .main{outline:2px dashed var(--pri);outline-offset:-8px}
  .pj .pjf{flex-direction:column;align-items:stretch}
  .pjd{top:12px}
 }
+/* queueing veil: from the click on Run training until the new state is on screen */
+.carr{overflow:hidden;border:1px solid var(--l30);border-radius:14px;background:#0d0d0d;box-shadow:0 20px 60px rgba(0,0,0,.6);color:var(--fg);padding:26px 32px 24px;width:min(380px,calc(100vw - 32px));text-align:center}
+.carr[open]{display:grid;justify-items:center;gap:6px;animation:surge .15s ease-out}
+.carr::backdrop{background:rgba(0,0,0,.62);animation:surge .15s ease-out}
+.carr:focus{outline:none}
+.carr b{font:500 18px/1.3 var(--display);overflow-wrap:anywhere}
+#carrS{height:132px;display:grid;place-items:center;margin-bottom:10px}
+.cfi{height:132px;fill:var(--fg);overflow:visible}
+.cfi .an,.cfi .fo{fill:none;stroke:var(--fg);stroke-width:9.6;stroke-linecap:round}
+.cfi .fo{stroke:#0d0d0d;stroke-width:21}
+.cfi .co{stroke:#0d0d0d;stroke-width:12;paint-order:stroke}
+@keyframes surge{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){.cfi .an{animation:p 2s infinite}}
