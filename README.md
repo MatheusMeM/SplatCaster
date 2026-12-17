@@ -93,6 +93,7 @@ python -m pip install -r requirements.txt pystray
 | `plano.py` | Study plans (`estado.md`), documents, processes and GPU |
 | `saber.py` | Lessons, papers (arXiv) and Ask |
 | `mcp_server.py` | MCP endpoint for agents |
+| `terminal.py` | Terminal of the Agents screen: opens the person's own Claude Code; `python test_terminal.py` tests it |
 | `modelo.py` | The user's own AI model: settings, test, chat with the tools; `python modelo.py` runs its self-test |
 | `painel.pyw` | Tray app |
 | `web/index.html`, `web/splatcaster.js`, `web/splatcaster.css` | Main interface |
@@ -142,6 +143,19 @@ Any server with the OpenAI chat-completions API and tool calling works. **Test**
 - The model also writes the Ask answers.
 - A cloud provider receives what the model reads: project names, the queue, logs and the Ask passages. Use a local server to keep that on the PC.
 
+## Your own Claude Code, in a terminal
+
+**Agents** can also open a terminal with the official Claude Code that is already installed on the PC, connected to SplatCaster's MCP tools.
+
+- It is Claude Code itself, unmodified, in its own interface. SplatCaster does not draw a chat over it, and sends it no message.
+- Each person signs in inside Claude Code with their own account (plan or API key). The usage is theirs. SplatCaster passes keys and screen between the page and the program on this PC, keeps the last part of the screen in memory to redraw it, saves none of it to disk and sends none of it elsewhere. It does not touch Claude Code's credential files.
+- Permissions are the ones of that Claude Code. It starts in its own folder, `<root>/claude_code`.
+- Each time it opens, SplatCaster writes `splatcaster.md` there, a summary of the projects, queue, GPU, methods, lessons and papers. Claude Code loads it at startup through `CLAUDE.md`, so this summary goes to the model. Your own notes go in that `CLAUDE.md`: SplatCaster creates it once and never rewrites it.
+- One session at a time. It goes on when you leave the page, and ends with **End session** or when the server stops.
+- Needs `pip install pywinpty` (`instala.ps1` does it) and [Claude Code](https://code.claude.com/docs/en/setup).
+
+SplatCaster has no AI of its own. It is an independent project, not made, endorsed or sponsored by Anthropic.
+
 ## Agents (MCP)
 
 The app serves MCP on its own port: `http://127.0.0.1:8765/mcp` (Streamable HTTP, JSON responses, protocol 2026-07-28 and the 2025 revisions). Client config:
@@ -160,6 +174,7 @@ Work in progress. There are still bugs to fix. Not yet verified end to end:
 
 - An Any4D or 4DGS job started from the panel and followed to its end (both were run from the command line).
 - The chat with a real model from OpenAI, Google or Anthropic (tested only with a fake server and fake keys).
+- In the Claude Code terminal: the first sign-in, a tool call made by the model, and Claude Code installed through npm. Opening it, the MCP connection and the summary loaded at startup were checked.
 - A second machine: the app has run on one PC only.
 - macOS: the code has branches for it, but there is no build and nothing has run on a Mac.
 
@@ -170,4 +185,4 @@ Work in progress. There are still bugs to fix. Not yet verified end to end:
 
 ## License
 
-GPL-3.0, see `LICENSE`. The libraries and fonts in `web/vendor` keep their own licenses, next to them. The engines that the app downloads keep theirs, shown before the download.
+GPL-3.0, see `LICENSE`. The libraries and fonts in `web/vendor` keep their own licenses, next to them. The engines that the app downloads keep theirs, shown before the download. `web/vendor/xterm` is [xterm.js](https://github.com/xtermjs/xterm.js), MIT.

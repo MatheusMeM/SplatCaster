@@ -469,3 +469,6 @@ body.arrastando .main{outline:2px dashed var(--pri);outline-offset:-8px}
 .cfi .co{stroke:#0d0d0d;stroke-width:12;paint-order:stroke}
 @keyframes surge{from{opacity:0}}
 @media (prefers-reduced-motion:reduce){.cfi .an{animation:p 2s infinite}}
+/* terminal of the Agents page */
+.ccard{margin-bottom:14px;display:flex;flex-direction:column;gap:10px;align-items:flex-start} .ccard>*{max-width:100%} .cch{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:30px}
+.ccard a{color:var(--pri)} #ccterm{width:100%;height:min(62vh,640px);background:#050505;border:1px solid var(--l18);border-radius:9px;padding:8px;box-sizing:border-box;overflow:hidden} .ccx{height:100%} .ccn{font-size:12.5px}

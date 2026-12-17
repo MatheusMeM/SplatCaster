@@ -480,6 +480,7 @@
     const url = AG.url.replace(/:\d+\//, `:${location.port || 80}/`), cfg = JSON.stringify({mcpServers: {splatcaster: {type: "http", url}}}, null, 2);
     const TIPO = {read: ["ok", "a.read"], run: ["ex", "a.run"], stop: ["no", "a.stop"]};
     return `<div class="hd"><div><span class="lbl">${t("a.summary", {url: url.replace(/^https?:\/\//, "")})}</span><h1>${t("nav.agents")}</h1></div></div>
+      ${terminalCard()}
       ${MD ? `<div class="fq">${modeloCard()}${chatCard()}</div>` : ""}
       <div class="fq"><div class="card"><span class="lbl">${t("a.connect")}</span><div class="sub" style="margin:8px 0">${t("a.connecttxt")}</div>
         <pre class="cfg" id="mcpcfg">${esc(cfg)}</pre><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="b sm p" data-copia="mcpcfg">${t("a.copy")}</button></div>
@@ -490,6 +491,52 @@
       <div class="card"><span class="lbl">${t("a.log")}</span>${AG.log.length ? AG.log.map(l => `<div class="hq"><span class="dot ${l.ok ? "" : "s"}"></span><b>${esc(l.tool)}</b><span class="sub">${esc(l.cliente)}</span>
         <span class="rs ${l.ok ? "ok" : "fail"}" title="${esc(l.erro || "")}">${l.ok ? "ok" : esc((l.erro || "").slice(0, 60))}</span><span class="lbl">${esc(JSON.stringify(l.args).slice(0, 80))}</span><span class="lbl">${hm(l.t)}</span></div>`).join("") : `<div class="sub" style="margin-top:10px">${t("a.nolog")}</div>`}</div>`;
   }
+
+  // ---- Terminal: the official Claude Code of this PC, unmodified, in the person's own account (terminal.py)
+  const TM = {el: null, x: null, fit: null, vivo: false, fila: Promise.resolve(), erro: ""};  // the terminal element survives the redraws of the page
+  function terminalCard() {
+    const s = AG.terminal; if (!s) return "";
+    const falta = !s.programa ? `<div class="warn">${t("c.noclaude")} <a href="https://code.claude.com/docs/en/setup" target="_blank" rel="noopener">code.claude.com/docs/en/setup</a></div>`
+      : !s.pty ? `<div class="warn">${t("c.nopty")}</div><pre class="cfg">python -m pip install pywinpty</pre>` : "";
+    return `<div class="card ccard"><div class="cch"><span class="lbl">${t("c.title")}</span>${TM.vivo ? `<button class="b sm" data-tfecha>${t("c.close")}</button>` : ""}</div>
+      <div class="sub">${t("c.what")}</div>
+      ${falta || (TM.vivo ? `<div id="ccterm"></div>` : `<button class="b p" data-tabre>${t(s.aberto ? "c.back" : "c.open")}</button>`)}
+      ${TM.erro ? `<div class="warn">${esc(TM.erro)}</div>` : ""}<div class="sub ccn">${t("c.note")}</div></div>`;
+  }
+  const carrega = (tag, o) => new Promise((ok, no) => document.head.append(Object.assign(document.createElement(tag), o, {onload: ok, onerror: () => no(new Error(o.src || o.href))})));
+  const tpost = (a, d) => P.api("/api/terminal/" + a, JSON.stringify(d || {}));
+  function encaixa() {  // after a redraw: puts the terminal back in its slot and keeps the focus
+    const c = $("ccterm"); if (!c || !TM.el || c.contains(TM.el)) return;
+    c.append(TM.el); TM.fit.fit(); if (TM.foco) TM.x.focus();
+  }
+  async function abreTerminal() {
+    TM.erro = "";
+    try {
+      if (!window.Terminal) await Promise.all([carrega("link", {rel: "stylesheet", href: "vendor/xterm/xterm.css"}), carrega("script", {src: "vendor/xterm/xterm.js"}), carrega("script", {src: "vendor/xterm/addon-fit.js"})]);
+      TM.x?.dispose(); TM.el = document.createElement("div"); TM.el.className = "ccx";
+      const x = TM.x = new Terminal({fontFamily: getComputedStyle(document.body).getPropertyValue("--mono"), fontSize: 13, cursorBlink: true, theme: {background: "#050505"}});
+      TM.fit = new FitAddon.FitAddon(); x.loadAddon(TM.fit);
+      TM.vivo = true; TM.foco = true; render(true); $("ccterm").append(TM.el); x.open(TM.el); TM.fit.fit(); x.focus();
+      TM.el.addEventListener("focusin", () => { TM.foco = true; });
+      TM.el.addEventListener("keydown", e => e.stopPropagation());  // Ctrl+K and Esc belong to the program in the terminal
+      const manda = (a, d) => { TM.fila = TM.fila.then(() => tpost(a, d)).catch(() => {}); };  // one at a time: the keys arrive in order
+      x.attachCustomKeyEventHandler(e => {  // Ctrl+V pastes text; Ctrl+C copies when there is a selection, else goes to the program
+        if (!e.ctrlKey || e.altKey) return true;
+        if (e.key.toLowerCase() === "v") return false;
+        if (e.key.toLowerCase() === "c" && x.hasSelection()) { if (e.type === "keydown") { navigator.clipboard.writeText(x.getSelection()).catch(() => {}); x.clearSelection(); e.preventDefault(); } return false; }
+        return true;
+      });
+      await tpost("abrir", {cols: x.cols, rows: x.rows});
+      const r = await fetch("/api/terminal/saida", {method: "POST", headers: {"X-Painel": "1"}});
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      x.onData(d => manda("tecla", {d})); x.onResize(({cols, rows}) => manda("tamanho", {cols, rows}));
+      manda("tamanho", {cols: x.cols, rows: x.rows});
+      for (const rd = r.body.getReader(); ;) { const {done, value} = await rd.read(); if (done) break; x.write(value); }
+    } catch (e) { TM.erro = e.message; }
+    TM.vivo = false; try { AG = await P.get("/api/agentes"); } catch (e) {} render(true);
+  }
+  document.addEventListener("pointerdown", e => { TM.foco = !!TM.el?.contains(e.target); }, true);
+  addEventListener("resize", () => { if ($("ccterm") && TM.el?.isConnected) TM.fit.fit(); });
 
   function modeloCard() {  // any OpenAI-compatible server: local (Ollama, LM Studio, llama.cpp, vLLM) or a cloud endpoint
     const pv = MD.provedores.find(p => p.url && MD.url && MD.url.startsWith(p.url))?.id || (MD.url ? "outro" : MD.provedores[0].id);
@@ -657,6 +704,7 @@
     for (const e of $("main").querySelectorAll("form [name]")) if (vals.has(campo(e))) e[e.type === "checkbox" ? "checked" : "value"] = vals.get(campo(e));
     if (foco) { const e = [...$("main").querySelectorAll("form [name]")].find(e => campo(e) === foco); e?.focus(); try { e?.setSelectionRange(...car); } catch (x) {} }
     if (r === "project") pjParciais(true);
+    if (r === "agents") encaixa();
     selbar();
   }
   function tudo() { moldura(); status(); render(true); }
@@ -664,7 +712,7 @@
   let nS = 0, uS = 0;
   async function pollState() {  // /api/state takes ~3 s: an older answer that arrives late must not undo a newer one
     const k = ++nS;
-    try { const r = await Promise.all([P.get("/api/state"), P.get("/api/tags")]); if (k < uS) return; uS = k; [S, TG] = r; } catch (e) {}
+    try { const r = await Promise.all([P.get("/api/state"), P.get("/api/tags"), rota() === "agents" ? P.get("/api/agentes") : AG]); if (k < uS) return; uS = k; [S, TG, AG] = r; } catch (e) {}
     if (!location.hash && faltaMotor().length) location.hash = "setup";  // only when the app opens without a page: "later" goes to #projects and stays there
     render();
   }
@@ -825,6 +873,8 @@
     if (el.closest("[data-novos]")) { NV = 0; render(true); try { NV = await P.get("/api/papers/novos"); } catch (x) { NV = {erro: x.message, papers: []}; } return render(true); }
     const pa = el.closest("[data-padd]");
     if (pa) { pa.disabled = true; try { await P.api("/api/papers", JSON.stringify({ref: pa.dataset.padd})); NV.papers = NV.papers.filter(p => p.id !== pa.dataset.padd); } catch (x) { alert(x.message); } return carregaSaber(); }
+    if (el.closest("[data-tabre]")) return abreTerminal();
+    if (el.closest("[data-tfecha]")) return tpost("fechar").catch(x => alert(x.message));
     if (el.closest("[data-mteste]")) {
       const f = el.closest("form"); if (!await salvaModelo(f)) return;
       MD = {...MD, msg: {ok: true, txt: t("loading")}}; render(true);

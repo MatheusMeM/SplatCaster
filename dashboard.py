@@ -16,6 +16,7 @@ import saber  # lições, papers, Ask
 import mcp_server  # /mcp para agentes
 import metodos as M  # plugins de método e pipelines
 import modelo  # o modelo de IA do próprio usuário
+import terminal  # o Claude Code do PC da pessoa, num terminal
 
 HERE = Path(__file__).parent
 PORT = int(os.environ.get("SPLATCASTER_PORT") or 8765)  # o app instalado usa outra: convive com o painel aberto do repositório
@@ -1596,7 +1597,8 @@ class H(SimpleHTTPRequestHandler):
                 return self.send_json(dict(licoes=saber.licoes()))
             if u.path == "/api/agentes":
                 return self.send_json(dict(url=f"http://127.0.0.1:{PORT}/mcp", versoes=mcp_server.VERSOES, log=mcp_server.log_recente(),
-                                           tools=[dict(name=f[0], title=f[1], tipo=f[5]) for f in mcp_server.FERRAMENTAS]))
+                                           tools=[dict(name=f[0], title=f[1], tipo=f[5]) for f in mcp_server.FERRAMENTAS],
+                                           terminal=terminal.estado()))
             if u.path == "/api/modelo":
                 return self.send_json(dict(modelo.publico(), provedores=modelo.PROVEDORES, tools=[f[0] for f in modelo.permitidas(modelo.ler())]))
             if u.path == "/api/modelo/lista":
@@ -1674,6 +1676,17 @@ class H(SimpleHTTPRequestHandler):
                 return self.send_json(modelo.testar())
             if u.path == "/api/chat":
                 return self.send_json(modelo.conversar(sys.modules[__name__], json.loads(body or b"{}").get("historico") or []))
+            if u.path == "/api/terminal/saida":  # fluxo contínuo; por POST, para passar pela checagem de Host e X-Painel acima
+                self.send_response(200)
+                self.send_header("Content-Type", "text/plain; charset=utf-8")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                try:
+                    return terminal.saida(self.wfile.write)
+                except OSError:  # a página fechou; a sessão continua
+                    return
+            if u.path.startswith("/api/terminal/"):
+                return self.send_json(terminal.post(u.path.rsplit("/", 1)[-1], json.loads(body or b"{}"), PORT, sys.modules[__name__]))
             if u.path == "/api/licoes/apagar":
                 return self.send_json(saber.licao_apagar(q["id"]))
             if u.path == "/api/papers":
