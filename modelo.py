@@ -35,8 +35,8 @@ SISTEMA = ("You control SplatCaster, an app that turns photos and videos into Ga
 
 def ler():
     try:
-        c = json.loads(ARQ.read_text(encoding="utf8"))
-    except (OSError, ValueError):
+        c = R.ler_json(ARQ, {})
+    except ValueError:
         c = {}
     if not c.get("url") and R.CFG.get("ask_llm"):  # config antiga do Ask
         c = dict(R.CFG["ask_llm"], **c)
@@ -60,7 +60,7 @@ def salvar(d):
         c["key"] = d["key"].strip()
     if d.get("apagar_chave"):
         c.pop("key", None)
-    ARQ.write_text(json.dumps(c, ensure_ascii=False, indent=1), encoding="utf8")
+    R.gravar_json(ARQ, c)
     return publico(c)
 
 

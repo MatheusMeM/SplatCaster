@@ -1,9 +1,8 @@
 """Resumo dos treinos: cena, registradas, status, PSNR, tempo, MB do PLY."""
-import json
-from splat_runner import ROOT
+from splat_runner import ROOT, ler_json
 
 for p in sorted(ROOT.glob("**/state.json")):
-    s = json.loads(p.read_text(encoding="utf8"))
+    s = ler_json(p, {})
     if s.get("sfm_status") != "ok":
         continue
     print(f"{p.parent.name:22} {s.get('registered', '-'):>4}/{s.get('frames', '-'):<4} {s.get('train_status', 'pendente'):8} "
