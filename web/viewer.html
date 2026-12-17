@@ -167,9 +167,12 @@ if (ver?.html) { // Any4D: o HTML do estudo (Three.js e dados dentro do arquivo)
   $("view").innerHTML = `<iframe src="${ver.html}&ponte=1" title="Any4D · ${ver.id}" allow="fullscreen"></iframe>`;
   (await import("./a4d_painel.js")).monta($("view").firstChild);
   if (P.has("embed")) { // página de projeto: a coluna (camadas, aparência, exportar) abre e fecha por um chip
-    if (innerWidth < 760) document.body.classList.add("semcol");
-    $("vTag").insertAdjacentHTML("beforebegin", '<button class="a4d" id="aCol" title="' + H("a4.colhint") + '"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/></svg><span>' + H("a4.col") + '</span></button>');
-    $("aCol").onclick = () => document.body.classList.toggle("semcol");
+    // hidden column: the scene takes the whole width; the choice is kept for the next project
+    $("vTag").insertAdjacentHTML("beforebegin", '<button class="a4d" id="aCol" title="' + H("a4.colhint") + '"><svg class="i" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM15 5v14"/></svg><span></span></button>');
+    $("panel").insertAdjacentHTML("afterbegin", '<button id="aColX" title="' + H("a4.colhint") + '">' + H("a4.colhide") + ' ›</button>');
+    const col = esc => { document.body.classList.toggle("semcol", esc); $("aCol").querySelector("span").innerHTML = H(esc ? "a4.colshow" : "a4.colhide"); $("aCol").setAttribute("aria-pressed", !esc); };
+    col(innerWidth < 760 || localStorage.a4semcol === "1");
+    $("aCol").onclick = $("aColX").onclick = () => { col(!document.body.classList.contains("semcol")); localStorage.a4semcol = document.body.classList.contains("semcol") ? "1" : "0"; };
   }
   await new Promise(() => {}); // para aqui, sem erro no console
 }

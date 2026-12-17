@@ -791,7 +791,7 @@
   function projeto1() {  // the skeleton: changes only with the project or the open training, so polls never reload the viewer
     const s = pjCena(); if (!s) return semCena();
     const v = pjVer(s), T = v && TIPO[tipo(v)];
-    const vis = v ? `<div class="vis" id="pjVis"><div class="vtl"><b title="${esc(v.id)}">${esc(v.id)}</b><span class="pill ${T.cls}">${t("type." + tipo(v))}</span>${v.id === s.padrao ? `<span class="pill">${t("pj.default_pill")}</span>` : ""}${dB(v) != null ? `<span class="pill">${fmt(dB(v), 2)} dB</span>` : ""}${v.nota ? `<small title="${esc(v.nota)}">${esc(v.nota)}</small>` : ""}</div>
+    const vis = v ? `<div class="vis" id="pjVis"><div class="vtl"><b title="${esc(v.id)}">${esc(v.id)}</b><span class="pill ${T.cls}">${t("type." + tipo(v))}</span>${v.id === s.padrao ? `<span class="pill">${t(s.fixo ? "pj.default_pill" : "pj.latest_pill")}</span>` : ""}${dB(v) != null ? `<span class="pill">${fmt(dB(v), 2)} dB</span>` : ""}${v.nota ? `<small title="${esc(v.nota)}">${esc(v.nota)}</small>` : ""}</div>
         <iframe src="${esc(T.src(s, v))}" title="${esc(v.id)}" allow="fullscreen"></iframe>
         <div class="ctl">${T.ctl(s, v)}<span class="esp"></span><button class="b sm" data-cheia>${t("pj.fullscreen")}</button></div></div>`
       : `<div class="vis" id="pjVis"><div class="vzv" id="pjNovo"></div></div>`;
