@@ -221,7 +221,7 @@ def scenes_json(only=None):
             mb=round(sum(i["mb"] for g in gs for i in g["itens"])), jobs=[], job=None, fora=0, padrao=None, recente=None,
             criado=e["pasta"].stat().st_ctime, mexido=max(ts, default=None),
         ))
-    return out + list(ligadas.values())  # estudo que sumiu do Drive: os treinos dele continuam visíveis, no card da cena
+    return abre_aplica(out + list(ligadas.values()))  # estudo que sumiu do Drive: os treinos dele continuam visíveis, no card da cena
 
 
 # ---------------------------------------------------------------- estudos do Drive
@@ -1255,6 +1255,40 @@ def cenas_do_lote(etapa, grupo, rodando):
     return out
 
 
+ABRE = Path(R.CFG.get("abre") or R.ROOT / "abre.json")  # {"grupo/cena": id da versão fixada}
+
+
+def abre_aplica(cards):
+    """Versão que o card do projeto abre: a fixada pela pessoa ou, sem escolha, a editada por último.
+    O "padrao" do painel.json deixa de decidir o que abre; ele ainda dá o título e os números do card."""
+    try:
+        fx = R.ler_json(ABRE, {})
+    except ValueError:
+        fx = {}
+    for c in cards:
+        vs = c.get("versoes") or []
+        if vs:
+            f = fx.get(f"{c['group']}/{c['name']}")
+            c["fixo"] = f if any(v["id"] == f for v in vs) else None
+            c["padrao"] = c["fixo"] or max(vs, key=lambda v: v.get("t") or 0)["id"]
+    return cards
+
+
+def abre_gravar(g, n, v):
+    """v vazio = volta a abrir o último editado."""
+    try:
+        fx = R.ler_json(ABRE, {})
+    except ValueError:
+        fx = {}
+    if v:
+        fx[f"{g}/{n}"] = str(v)[:300]
+    else:
+        fx.pop(f"{g}/{n}", None)
+    ABRE.parent.mkdir(parents=True, exist_ok=True)
+    R.gravar_json(ABRE, fx)
+    return dict(fixo=v or None)
+
+
 TAGS = Path(R.CFG.get("tags") or R.ROOT / "tags.json")
 
 
@@ -1660,6 +1694,8 @@ class H(SimpleHTTPRequestHandler):
                 return self.send_json(receber_foto(q["g"], q["n"], q["arquivo"], body))
             if u.path == "/api/fila":
                 return self.send_json(enfileirar(q["g"], q["n"], q["etapa"], q.get("preset"), q.get("refaz") == "1"))
+            if u.path == "/api/abre":
+                return self.send_json(abre_gravar(q["g"], q["n"], q.get("v", "")))
             if u.path == "/api/tags":
                 return self.send_json(tags_gravar(json.loads(body or b"{}")))
             if u.path == "/api/presets":
