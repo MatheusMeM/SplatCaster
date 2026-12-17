@@ -25,13 +25,13 @@ _lock = threading.Lock()
 
 def _ler(f):
     try:
-        return json.loads(f.read_text(encoding="utf8"))
-    except (OSError, ValueError):
+        return R.ler_json(f, [])
+    except ValueError:  # arquivo preso (PermissionError) sobe: devolver vazio aqui faria a próxima gravação apagar tudo
         return []
 
 
 def _gravar(f, d):
-    f.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf8")
+    R.gravar_json(f, d)
 
 
 # ---------------------------------------------------------------- lessons

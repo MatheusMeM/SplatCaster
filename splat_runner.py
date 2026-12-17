@@ -4,7 +4,7 @@ Uso:
   python splat_runner.py prep|sfm|train|report|all [nome_cena ...]
 Cada etapa é idempotente (pula o que já terminou). Estado por cena em <root>/<cena>/state.json.
 """
-import json, os, re, shutil, subprocess, sys, time, html
+import json, os, re, shutil, subprocess, sys, threading, time, html
 from pathlib import Path
 
 # Caminhos por máquina: splatcaster.json ao lado deste arquivo (fora do git), ou a env SPLATCASTER_CONFIG, sobrescreve as chaves que tiver.
@@ -61,13 +61,57 @@ for g in GROUPS.values():
 
 IMG_EXT = {".jpg", ".jpeg", ".png", ".heic", ".tif", ".tiff"}
 
+# ---------------------------------------------------------------- JSON de estado
+# O painel (várias threads) e o runner (outro processo) leem e gravam os mesmos arquivos. A gravação troca o arquivo inteiro
+# de uma vez: quem lê vê a versão antiga ou a nova, nunca a vazia.
+# ponytail: a trava vale dentro de um processo; dois processos no mesmo instante, a última gravação vence
+_lock_json = threading.RLock()
+
+
+def _insiste(f, s=2):
+    """No Windows a troca e a leitura se negam por instantes (PermissionError): tenta de novo por até s segundos."""
+    fim = time.monotonic() + s
+    while True:
+        try:
+            return f()
+        except PermissionError:
+            if time.monotonic() > fim:
+                raise
+            time.sleep(.005)
+
+
+def ler_json(p, vazio=None):
+    """vazio = o que devolver se o arquivo não existe. Não usa exists(): durante a troca ele pode mentir."""
+    try:
+        with _lock_json:
+            txt = _insiste(lambda: Path(p).read_text(encoding="utf8"))
+    except FileNotFoundError:
+        return vazio
+    return json.loads(txt)
+
+
+def gravar_json(p, d):
+    p = Path(p)
+    txt = json.dumps(d, ensure_ascii=False, indent=1)
+    tmp = p.with_name(f"{p.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+    with _lock_json:
+        try:
+            with open(tmp, "w", encoding="utf8") as f:
+                f.write(txt)
+                f.flush()
+                os.fsync(f.fileno())  # sem isto, queda de energia logo após a troca deixa o arquivo zerado
+            _insiste(lambda: os.replace(tmp, p))
+        finally:
+            tmp.unlink(missing_ok=True)
+
+
 # ---------------------------------------------------------------- presets (módulo de testes)
 PRESETS = ROOT / "presets.json"
 
 
 def presets():
     p = PRESETS if PRESETS.exists() else Path(__file__).resolve().parent / "presets.example.json"  # sem presets.json: os de exemplo
-    return json.loads(p.read_text(encoding="utf8")) if p.exists() else []
+    return ler_json(p, [])
 
 
 def preset(nome):
@@ -108,15 +152,15 @@ def sdir(scene):
 
 
 def state(scene):
-    p = sdir(scene) / "state.json"
-    return json.loads(p.read_text(encoding="utf8")) if p.exists() else {}
+    return ler_json(sdir(scene) / "state.json", {})
 
 
 def save_state(scene, **kv):
     d = sdir(scene)
     d.mkdir(parents=True, exist_ok=True)
-    st = state(scene) | kv
-    (d / "state.json").write_text(json.dumps(st, ensure_ascii=False, indent=1), encoding="utf8")
+    with _lock_json:  # ler, somar e gravar sem outra thread no meio
+        st = state(scene) | kv
+        gravar_json(d / "state.json", st)
     return st
 
 
@@ -451,7 +495,7 @@ def refazer(scene, etapa):
     drop = TRAIN_KEYS + (SFM_KEYS if etapa == "sfm" else ())
     st = {k: v for k, v in state(scene).items() if k not in drop}
     st["frames"] = sum(1 for _ in (d / "input").rglob("*.jpg"))
-    (d / "state.json").write_text(json.dumps(st, ensure_ascii=False, indent=1), encoding="utf8")
+    gravar_json(d / "state.json", st)
 
 
 def colmap(scene):
@@ -465,7 +509,7 @@ def retomar(scene):
     if not (d / "distorted" / "db.db").exists():
         return colmap(scene)
     st = {k: v for k, v in state(scene).items() if k not in SFM_KEYS + TRAIN_KEYS}
-    (d / "state.json").write_text(json.dumps(st, ensure_ascii=False, indent=1), encoding="utf8")
+    gravar_json(d / "state.json", st)
     sfm(scene, retoma=True)
 
 
@@ -479,9 +523,12 @@ def espera_gpu(d):
     (d / "train.log").touch()
     while True:
         try:
-            fila = json.loads((ROOT / "fila.json").read_text(encoding="utf8"))
-        except (OSError, ValueError):
+            fila = ler_json(ROOT / "fila.json", [])
+        except ValueError:
             fila = []
+        except OSError:  # fila presa não é fila vazia: começar agora poria dois treinos na GPU
+            time.sleep(10)
+            continue
         if not any(j["etapa"] == "lichtfeld" and j["status"] == "rodando" and SO.vivo(j.get("pid")) for j in fila):
             return
         time.sleep(10)

@@ -549,7 +549,7 @@
     a4d: {cls: "no", src: (s, v) => vurl(s, v) + "&embed=1",  // the panel player: layers, appearance, camera, record video
       ctl: (s, v) => `<a class="b sm" href="${esc(vurl(s, v))}">${t("pj.full")}</a><a class="b sm g" href="${esc(v.html)}" target="_blank">${t("pj.newtab")}</a>`},
   };
-  const PJ = {k: null, aba: null, mod: "", msg: null, ocupado: false, sig: {}, csv: {}};
+  const PJ = {k: null, aba: null, mod: "", sig: {}, csv: {}};
   const pode = s => !s.deleted && (!s.externo || s.treina);  // a study trains here when it has photos or video on disk
   function projeto1() {  // the skeleton: changes only with the project or the open training, so polls never reload the viewer
     if (!S) return `<div class="vazio">${t("loading")}</div>`;
@@ -570,11 +570,10 @@
       : PR.poses?.includes(p.nome) && !vem ? t("pj.needposes") : PR.db?.includes(p.nome) && !s.db ? t("pj.needdb") : "";
     const ops = [{k: "", nome: t("pj.recipe"), d: s.sfm === "ok" ? "LichtFeld" : "COLMAP + LichtFeld", nao: busy(s) || J.length ? t("pj.busy") : ""},
       ...(PR?.presets || []).map(p => ({k: p.nome, nome: p.nome, d: p.descricao || (MT.cat?.cadeias?.[p.nome] ? cadeiaTxt(MT.cat.cadeias[p.nome]) : ""), nao: nao(p), feito: s.rodadas?.[p.nome]}))];
-    if (!PJ.msg && !ops.some(o => o.k === PJ.mod && !o.nao)) PJ.mod = ops.find(o => !o.nao)?.k ?? "";
-    const o = ops.find(o => o.k === PJ.mod) || ops[0], m = PJ.msg, pare = !ok || !!o.nao || PJ.ocupado;
+    if (!ops.some(o => o.k === PJ.mod && !o.nao)) PJ.mod = ops.find(o => !o.nao)?.k ?? "";
+    const o = ops.find(o => o.k === PJ.mod) || ops[0], pare = !ok || !!o.nao;
     return `<div class="escw"><div class="escolha" role="radiogroup" aria-label="${esc(t("pj.choose"))}">${ops.map(o => `<button class="pjo ${o.k === PJ.mod ? "on" : ""}" role="radio" aria-checked="${o.k === PJ.mod}" data-mod="${esc(o.k)}" ${o.nao ? "disabled" : ""}><b>${esc(o.nome)}</b>${o.feito != null ? `<span class="pill ${o.feito ? "ex" : ""}" title="${esc(o.feito)}">${t(o.feito ? "pj.failed" : "pj.done")}</span>` : ""}<small title="${esc(o.nao || o.d)}">${esc(o.nao || o.d)}</small></button>`).join("")}</div>
-      ${m ? `<p class="${m.ok ? "sub" : "warn"}" role="status">${esc(m.txt)}${m.ok ? ` <a href="#queue" data-fecha>${t("pl.seequeue")}</a>` : ""}</p>` : ""}
-      <button class="b p" data-rodar ${pare ? "disabled" : ""}>${ic("mais")}${t(PJ.ocupado ? (copia ? "pj.preparing" : "loading") : "pj.run")}</button>
+      <button class="b p" data-rodar ${pare ? "disabled" : ""}>${ic("mais")}${t("pj.run")}</button>
       ${!ok ? `<p class="sub">${t("pj.need3")} <a href="fotos.html?${qgn(s)}">${t("pj.open_photos")}</a></p>` : o.feito != null ? `<p class="sub">${t("pj.again")}</p>` : copia ? `<p class="sub">${t("pj.copies")}</p>` : ""}</div>`;
   }
   function pintaEscolha() {  // redraws the chooser where it is open (dialog or empty project) and keeps its scroll
@@ -636,7 +635,6 @@
     return p || (s.midias || []).flatMap(g => g.itens).find(i => i.caminho)?.caminho || (s.fotos || []).find(f => f.caminho)?.caminho || ""; };
   function dlgTreino() {
     const s = pjCena(); if (!s) return;
-    PJ.msg = null;
     $("ov").onclick = null;
     $("ov").innerHTML = `<div class="fundo" data-fecha></div><div class="dlg pjd" role="dialog"><div class="ph"><b style="font:500 20px var(--display)">${t("pj.new")} · ${esc(s.titulo || s.name)}</b><button class="x" data-fecha>✕</button></div>${escolha(s)}</div>`;
   }
@@ -663,10 +661,52 @@
   }
   function tudo() { moldura(); status(); render(true); }
 
-  async function pollState() {
-    try { [S, TG] = await Promise.all([P.get("/api/state"), P.get("/api/tags")]); } catch (e) {}
+  let nS = 0, uS = 0;
+  async function pollState() {  // /api/state takes ~3 s: an older answer that arrives late must not undo a newer one
+    const k = ++nS;
+    try { const r = await Promise.all([P.get("/api/state"), P.get("/api/tags")]); if (k < uS) return; uS = k; [S, TG] = r; } catch (e) {}
     if (!location.hash && faltaMotor().length) location.hash = "setup";  // only when the app opens without a page: "later" goes to #projects and stays there
     render();
+  }
+  // Queueing: a modal veil from the click until the new state is on screen, so a second click cannot queue again
+  const CORPO = `<path d="M794.59,131.28c-9.96,1.25-30.59,2.01-46.08,1.7-15.09-3.18-35.45,6.11-45.48,20.75-2.54,3.44-7.09,11.15-10.18,17.21-3.79,9.85-16.24,15.9-27.81,13.51-3.6-.74-5.76-4.76-4.22-8.41l19.62-46.6,22.85-54.68c3.21-7.69,9.6-13,18.36-13h101.12c3.74-.12,6.86,2.64,6.97,6.17.12,3.71-2.44,6.44-6.43,6.59l-59.61,2.32c-8.98.24-18.01,7.85-20.16,16.99-2.37,6.58,1.12,15.83,7.79,20.67,4.39,3.18,9.87,4.9,15.48,4.79l29.12-.55c1.8-.1,3.99.79,4.9,1.99,1.04,1.21,1.32,3.7.61,5.56-.69,2.43-3.75,4.66-6.84,4.98"/><circle cx="730.7" cy="20.9" r="20.9"/>`;
+  // FI logo, the ring spins around the F like a hula hoop: same motion as the reel intro (3D circle seen from the side), in a loop
+  function bambole(el) {
+    el.innerHTML = `<svg class="cfi" viewBox="538 -8 386 220" aria-hidden="true"><clipPath id="cfiC">${CORPO}</clipPath><path class="an"/><g class="co">${CORPO}</g><g clip-path="url(#cfiC)"><path class="fo"/></g><path class="an"/></svg>`;
+    const [tras, frente] = el.querySelectorAll(".an"), folga = el.querySelector(".fo"), gira = [el.querySelector(".co"), ...el.querySelectorAll("clipPath>*")];
+    const A = 143.6, C = [731.1, 119.8], E1 = [.9711, .2385, 0], E2 = [-.0691, .2813, .9571], N = 120, TAU = 2 * Math.PI;
+    const quadro = (env, fi, queda) => {  // env 0 = the logo at rest
+      const c = Math.cos(fi), s = Math.sin(fi), x = Math.cos(fi + .9), y = Math.sin(fi + .9), g = .25 * env, cg = Math.cos(g), sg = Math.sin(g);
+      const roda = v => { const k = (x * v[0] + y * v[1]) * (1 - cg); return [v[0] * cg + y * v[2] * sg + x * k, v[1] * cg - x * v[2] * sg + y * k, v[2] * cg + (x * v[1] - y * v[0]) * sg]; };  // tilt of the ring plane
+      const a = roda(E1), b = roda(E2), o = .26 * A * env, dx = C[0] + o * (c * E1[0] + s * E2[0]), dy = C[1] + o * (c * E1[1] + s * E2[1]) + .05 * A * env * Math.sin(2 * fi) - queda * A;
+      const ini = Math.atan2(-a[2], b[2]);  // z = 0 here; the next half turn is in front
+      const arco = k => "M" + Array.from({length: N / 2 + 1}, (_, i) => { const t = ini + k * Math.PI + i / N * TAU, u = Math.cos(t), v = Math.sin(t); return (dx + A * (u * a[0] + v * b[0])).toFixed(1) + " " + (dy + A * (u * a[1] + v * b[1])).toFixed(1); }).join("L");
+      const f = arco(0), t = arco(1);
+      tras.setAttribute("d", env ? t : t + f); frente.setAttribute("d", env ? f : ""); folga.setAttribute("d", env ? f : "");
+      for (const e of gira) e.setAttribute("transform", `rotate(${(5.5 * env * c).toFixed(2)} 670.6 184.7)`);  // the hip goes against the ring, the foot stays
+    };
+    if (matchMedia("(prefers-reduced-motion:reduce)").matches) return quadro(0, 0, 0);
+    let t0 = null;
+    const passo = t => {
+      if (!el.isConnected || !$("carr").open) return;
+      t0 ??= t; const s = (t - t0) / 1000, q = Math.min(s / .4, 1);
+      quadro(1, Math.PI + TAU * 1.3 * s, .9 * (1 - q * q * (3 - 2 * q)));
+      requestAnimationFrame(passo);
+    };
+    quadro(1, Math.PI, .9); requestAnimationFrame(passo);
+  }
+  let enviando = false;
+  async function envia(titulo, fn) {
+    if (enviando) return;
+    enviando = true;
+    const d = $("carr");
+    $("carrT").textContent = titulo; $("carrD").textContent = t("pj.sending");
+    d.oncancel = e => e.preventDefault();
+    d.showModal(); bambole($("carrS"));
+    let erro = null;
+    try { await fn(); fecha(); $("carrD").textContent = t("pj.sent"); await pollState(); } catch (x) { erro = x; }
+    d.close(); enviando = false;
+    if (erro) { alert(erro.message); pollState(); }
   }
   async function pollAgora() { try { A = await P.get("/api/agora"); } catch (e) { A = null; } status(); }
   let tc = null;
@@ -688,7 +728,7 @@
   }
   addEventListener("hashchange", () => {
     const k = rota() === "project" && pq().get("g") + "/" + pq().get("n");
-    if (k !== PJ.k) { PJ.k = k; PJ.aba = null; PJ.mod = ""; PJ.msg = null; }  // another project: first tab, default recipe
+    if (k !== PJ.k) { PJ.k = k; PJ.aba = null; PJ.mod = ""; }  // another project: first tab, default recipe
     $("main").scrollTop = 0; scrollTo(0, 0); abreRota();
   });
 
@@ -757,29 +797,21 @@
     if (el.closest("[data-novo]")) return abreNovo();
     if (el.closest("[data-treino]")) { const s = pjCena(); if (s && !(s.versoes || []).length) return $("pjNovo")?.scrollIntoView({behavior: "smooth", block: "center"}); return dlgTreino(); }
     const md = el.closest("[data-mod]");
-    if (md) { PJ.mod = md.dataset.mod; PJ.msg = null; return pintaEscolha(); }
+    if (md) { PJ.mod = md.dataset.mod; return pintaEscolha(); }
     const ab = el.closest("[data-aba]"); if (ab) { PJ.aba = ab.dataset.aba; return pjParciais(true); }
     const xp = el.closest("[data-exp]");
     if (xp) { try { await P.api("/api/explorer?p=" + encodeURIComponent(xp.dataset.exp)); } catch (x) { alert(x.message); } return; }
     const ch = el.closest("[data-cheia]");
     if (ch) { ch.textContent = t($("pjVis").classList.toggle("cheia") ? "pj.exitfull" : "pj.fullscreen"); return; }
     if (el.closest("[data-rodar]")) {
-      const s = pjCena(); if (!s) return;
-      const q = qgn(s), m = PJ.mod, k = PJ.k, nome = m || t("pj.recipe"), refaz = m && s.rodadas?.[m] != null;
+      const s = pjCena(); if (!s || enviando) return;
+      const q = qgn(s), m = PJ.mod, nome = m || t("pj.recipe"), refaz = m && s.rodadas?.[m] != null;
       const troca = refaz && !s.rodadas[m] ? t("pj.replace_run") : !m && (s.externo ? s.cena?.train : s.train) === "ok" ? t("pj.replace") : "";
       if (troca && !confirm(t("pj.runconfirm", {m: nome, p: s.titulo || s.name}) + " " + troca)) return;  // asks only when a result is lost
-      PJ.ocupado = true; PJ.msg = null; pintaEscolha();
-      let msg;
-      try {
+      return envia(`${s.titulo || s.name} · ${nome}`, async () => {
         if (m) await P.api(`/api/fila?${q}&etapa=teste&preset=${encodeURIComponent(m)}${refaz ? "&refaz=1" : ""}`);
         else { if (s.sfm !== "ok") await P.api(`/api/fila?${q}&etapa=colmap`); await P.api(`/api/fila?${q}&etapa=lichtfeld`); }
-        msg = {ok: true, txt: t("pj.queued_ok", {m: nome})};
-      } catch (x) { msg = {ok: false, txt: x.message}; }
-      PJ.ocupado = false; await pollState();
-      if (PJ.k !== k) return;
-      if (msg.ok) fecha();  // the new line in the list of trainings is the receipt; an empty project keeps the chooser and shows the message there
-      PJ.msg = msg; pintaEscolha();
-      return;
+      });
     }
     const row = el.closest("[data-href]"); if (row && !el.closest("a,button")) return location.href = row.dataset.href;
     const lg = el.closest("[data-lang]"); if (lg) { localStorage.setItem("sc_lang", lg.dataset.lang); return location.reload(); }
@@ -833,10 +865,13 @@
     if (cn) { if (!confirm(t("q.confirmcancel"))) return; try { await P.cancelar(cn.dataset.cancel); } catch (x) { alert(x.message); } return pollFila(); }
     if (el.closest("[data-run]")) {
       const L = [...sel].map(acha).filter(s => s && livre(s) && s.frames >= 3);
-      if (!L.length || !confirm(t("sel.runconfirm", {n: L.length, list: L.map(s => s.titulo || s.name).join(", ")}))) return;
-      for (const s of L) { const q = `g=${encodeURIComponent(s.group)}&n=${encodeURIComponent(s.name)}`;
-        try { await P.api(`/api/fila?${q}&etapa=colmap`); await P.api(`/api/fila?${q}&etapa=lichtfeld`); } catch (x) { alert(`${s.name}: ${x.message}`); } }
-      sel.clear(); return pollState();
+      if (enviando || !L.length || !confirm(t("sel.runconfirm", {n: L.length, list: L.map(s => s.titulo || s.name).join(", ")}))) return;
+      return envia(t("sel.n", {n: L.length}), async () => {
+        const erros = [];
+        for (const s of L) { const q = `g=${encodeURIComponent(s.group)}&n=${encodeURIComponent(s.name)}`;
+          try { await P.api(`/api/fila?${q}&etapa=colmap`); await P.api(`/api/fila?${q}&etapa=lichtfeld`); } catch (x) { erros.push(`${s.name}: ${x.message}`); } }
+        sel.clear(); if (erros.length) throw new Error(erros.join("\n"));
+      });
     }
     if (el.closest("[data-del]")) {
       const L = [...sel].map(acha).filter(s => s && livre(s));

@@ -93,7 +93,7 @@ def splats_cena(sc, st, padrao=None):
     Na mesma subpasta fica só o PLY mais novo (o LichtFeld grava os intermediários ao lado)."""
     out = [splat_item("principal", st["ply"], st.get("psnr"), f"LichtFeld · {st.get('iters') or R.ITERS} iter")] if st.get("ply") else []
     for r in sorted(p for p in (R.sdir(sc) / "runs").glob("*") if p.is_dir()):
-        rs = json.loads((r / "state.json").read_text(encoding="utf8")) if (r / "state.json").exists() else {}
+        rs = R.ler_json(r / "state.json", {})
         por_pasta = {}
         for f in sorted(r.rglob("*.ply"), key=lambda f: f.stat().st_mtime):
             por_pasta[f.parent] = f
@@ -360,7 +360,7 @@ def delete_scene(group, name):
     st.pop("ply", None)
     st.update(deleted=time.strftime("%Y-%m-%d %H:%M"), freed_mb=round(freed / 2**20) + (st.get("freed_mb") or 0),
               sfm_status="apagada", train_status="apagada")
-    (d / "state.json").write_text(json.dumps(st, ensure_ascii=False, indent=1), encoding="utf8")
+    R.gravar_json(d / "state.json", st)
     _sizes[0] = 0  # força nova medição
     return dict(ok=not errs, freed_mb=round(freed / 2**20), errors=errs)
 
@@ -414,10 +414,10 @@ def foto_arquivo(sc, name, fora):
     return p if p.exists() else pasta(d, not fora) / name  # acabou de mudar de pasta
 
 
-def marcar_mudanca(sc):
+def marcar_mudanca(sc, mudou=True):
     d, st = R.sdir(sc), R.state(sc)
     frames = sum(1 for _ in pasta(d, False).rglob("*.jpg")) if pasta(d, False).exists() else 0
-    R.save_state(sc, frames=frames, **({"fotos_alteradas": True} if st.get("sfm_status") in ("ok", "fail") else {}))
+    R.save_state(sc, frames=frames, **({"fotos_alteradas": True} if mudou and st.get("sfm_status") in ("ok", "fail") else {}))
 
 
 def mover_fotos(group, name, nomes, fora):
@@ -465,8 +465,7 @@ def apagar_fotos(group, name, nomes):
             n += achou
         f = d / "nitidez.json"
         if n and f.exists():
-            nit = json.loads(f.read_text(encoding="utf8"))
-            f.write_text(json.dumps({k: v for k, v in nit.items() if k not in set(nomes)}), encoding="utf8")
+            R.gravar_json(f, {k: v for k, v in R.ler_json(f, {}).items() if k not in set(nomes)})
         if n:
             marcar_mudanca(sc)
     _sizes[0] = 0
@@ -494,14 +493,14 @@ def nitidez(p):
 
 def nitidez_cena(sc, itens):
     f = R.sdir(sc) / "nitidez.json"  # cache; sobrevive a rodar o COLMAP de novo
-    cache = json.loads(f.read_text(encoding="utf8")) if f.exists() else {}
+    cache = R.ler_json(f, {})
     falta = [i for i in itens if i["name"] not in cache]
     if falta:
         with ThreadPoolExecutor(4) as ex:
             for i, v in zip(falta, ex.map(lambda i: nitidez(foto_arquivo(sc, i["name"], i["fora"])), falta)):
                 cache[i["name"]] = v
         with _lock_fotos:
-            f.write_text(json.dumps(cache), encoding="utf8")
+            R.gravar_json(f, cache)
     return cache
 
 
@@ -568,7 +567,9 @@ def receber_foto(group, name, arquivo, data):
         with Image.open(io.BytesIO(data)) as im:
             R.save_input(im, dst)
     except Exception as e:
-        dst.unlink(missing_ok=True)
+        with _lock_fotos:  # outra foto pode ter contado o nome reservado
+            dst.unlink(missing_ok=True)
+            marcar_mudanca(sc, mudou=False)
         raise ValueError(f"{arquivo}: não abriu como imagem ({e})")
     with _lock_fotos:
         marcar_mudanca(sc)
@@ -650,7 +651,7 @@ def novo_projeto(titulo):
         raise RuntimeError(f"já existe um projeto chamado {nome}")
     sc = dict(name=nome, titulo=titulo.strip()[:120], kind="photos", verdict="novo", criado=time.strftime("%Y-%m-%d %H:%M"))
     (R.PROJ / nome).mkdir(parents=True)
-    (R.PROJ / nome / "projeto.json").write_text(json.dumps(sc, ensure_ascii=False, indent=1), encoding="utf8")
+    R.gravar_json(R.PROJ / nome / "projeto.json", sc)
     sc["root"] = R.PROJ
     R.GROUPS["projetos"]["scenes"].append(sc)
     R.save_state(sc, frames=0)
@@ -666,15 +667,15 @@ _lock_fila = threading.RLock()
 
 def fila_ler():
     try:
-        return json.loads(FILA.read_text(encoding="utf8"))
-    except (OSError, ValueError):
+        return R.ler_json(FILA, [])
+    except ValueError:  # arquivo preso (PermissionError) sobe: devolver vazio aqui faria a próxima gravação apagar tudo
         return []
 
 
 def fila_gravar(jobs):
     ativos = [j for j in jobs if j["status"] in ("na_fila", "rodando")]
     fim = [j for j in jobs if j["status"] not in ("na_fila", "rodando")][-30:]  # histórico curto
-    FILA.write_text(json.dumps(sorted(ativos + fim, key=ordem), ensure_ascii=False, indent=1), encoding="utf8")
+    R.gravar_json(FILA, sorted(ativos + fim, key=ordem))
 
 
 ordem = lambda j: j.get("ordem", j["criado"])  # noqa: E731  "ordem" só existe depois de o usuário reordenar
@@ -1255,8 +1256,8 @@ TAGS = Path(R.CFG.get("tags") or R.ROOT / "tags.json")
 def tags_ler():
     """{"tags": {nome: cor}, "of": {"grupo/cena": [nomes]}}: etiquetas livres, só para filtrar a lista."""
     try:
-        return json.loads(TAGS.read_text(encoding="utf8"))
-    except (OSError, ValueError):
+        return R.ler_json(TAGS, {"tags": {}, "of": {}})
+    except ValueError:
         return {"tags": {}, "of": {}}
 
 
@@ -1266,9 +1267,7 @@ def tags_gravar(d):
     of = {str(k): [x for x in dict.fromkeys(v) if x in t] for k, v in (d.get("of") or {}).items() if isinstance(v, list)}
     d = {"tags": t, "of": {k: v for k, v in of.items() if v}}
     TAGS.parent.mkdir(parents=True, exist_ok=True)
-    tmp = TAGS.with_suffix(".tmp")
-    tmp.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf8")
-    tmp.replace(TAGS)
+    R.gravar_json(TAGS, d)
     return d
 
 
@@ -1455,7 +1454,7 @@ def salvar_presets(lista):
         raise ValueError("só um preset pode ser o padrão")
     if R.PRESETS.exists():
         shutil.copy2(R.PRESETS, R.PRESETS.with_name(f"presets_BACKUP_{time.strftime('%Y%m%d_painel%H%M%S')}.json"))
-    R.PRESETS.write_text(json.dumps(lista, ensure_ascii=False, indent=1), encoding="utf8")
+    R.gravar_json(R.PRESETS, lista)
     return dict(ok=True, presets=lista)
 
 
@@ -1498,7 +1497,7 @@ def runs_json(group, name):
                     job=next((j for j in jobs if j.get("preset") == nome), None) if not base else None)
     out = [linha("cena atual", R.sdir(sc), R.state(sc), True)]
     for p in sorted((R.sdir(sc) / "runs").glob("*/state.json")):
-        out.append(linha(p.parent.name, p.parent, json.loads(p.read_text(encoding="utf8"))))
+        out.append(linha(p.parent.name, p.parent, R.ler_json(p, {})))
     for j in jobs:  # na fila, ainda sem pasta
         if not any(r["preset"] == j["preset"] for r in out[1:]):
             out.append(dict(preset=j["preset"], base=False, job=j))
@@ -1555,7 +1554,7 @@ class H(SimpleHTTPRequestHandler):
                 return self.send_json(next(iter(scenes_json((q.get("g", "estudos"), q["n"])))))
             if u.path == "/api/sparse":
                 d = base_dir(q)
-                frames = json.loads((d / "state.json").read_text(encoding="utf8")).get("frames") if (d / "state.json").exists() else estudos().get(q["n"], {}).get("quadros")
+                frames = st.get("frames") if (st := R.ler_json(d / "state.json")) is not None else estudos().get(q["n"], {}).get("quadros")
                 if d != scene_dir(q["g"], q["n"]) and (im := dataset(d)[1]) and im.is_dir():  # run com câmeras próprias: as fotos do dataset dele (E03: 19 de 7/11)
                     frames = sum(1 for _ in im.glob("*.jpg")) or frames  # pano (cam*/) ou PNG: fica o número da cena
                 return self.send_json(dict(cams=cameras(d), pts=points(d), frames=frames))
@@ -1616,6 +1615,8 @@ class H(SimpleHTTPRequestHandler):
                 return self.send_json(runs_json(q["g"], q["n"]))
         except (KeyError, FileNotFoundError, StopIteration) as e:
             return self.send_json(dict(error=str(e)), 404)
+        except PermissionError as e:
+            return self.send_json(dict(error=f"arquivo em uso por outro programa, tente de novo: {e.filename}"), 503)
         except RuntimeError as e:  # arXiv fora do ar, por exemplo
             return self.send_json(dict(error=str(e)), 502)
         self._static = True
@@ -1709,6 +1710,8 @@ class H(SimpleHTTPRequestHandler):
             return self.send_json(dict(error=f"não encontrado: {e}"), 404)
         except (RuntimeError, ValueError) as e:
             return self.send_json(dict(error=str(e)), 409)
+        except PermissionError as e:
+            return self.send_json(dict(error=f"arquivo em uso por outro programa, tente de novo: {e.filename}"), 503)
 
     # Any4D no visualizador: o player continua intacto em Any4D\; o painel anexa ao fim do HTML o script que liga a coluna dele aos controles do player
     # vai embutido: o documento em sandbox (origem opaca) tem pedido de script bloqueado em navegadores embutidos
