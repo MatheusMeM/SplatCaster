@@ -24,6 +24,8 @@ jobs:
       - run: python plataforma.py
       - run: python test_fila.py
       - run: python test_metodos.py
+      - run: python test_motores.py
+      - run: python test_cancelar.py
       - run: npm ci
         working-directory: app
       - run: npm run instalador

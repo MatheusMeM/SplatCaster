@@ -185,4 +185,4 @@ Work in progress. There are still bugs to fix. Not yet verified end to end:
 
 ## License
 
-GPL-3.0, see `LICENSE`. The libraries and fonts in `web/vendor` keep their own licenses, next to them. The engines that the app downloads keep theirs, shown before the download. `web/vendor/xterm` is [xterm.js](https://github.com/xtermjs/xterm.js), MIT.
+GPL-3.0, see `LICENSE`. Signing of the Windows installer: `CODE_SIGNING_POLICY.md`. The libraries and fonts in `web/vendor` keep their own licenses, next to them. The engines that the app downloads keep theirs, shown before the download. `web/vendor/xterm` is [xterm.js](https://github.com/xtermjs/xterm.js), MIT.
