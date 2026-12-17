@@ -1,7 +1,8 @@
 /* Any4D no visualizador (opção A dos mockups 261211_player_any4d): controles do player na coluna, barra de reprodução
    no lugar da faixa de fotos. Só vale com body.ponte, que a4d_painel.js põe quando a ponte dentro do HTML responde. */
 :root{--tr:56px}
-#transport,#a4d,.hud .a4d{display:none}
+#transport,#a4d,.hud .a4d,#aColX{display:none}
+body.ponte #aColX{display:block;margin:0 0 14px auto;padding:6px 10px;font:500 9px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;border-color:var(--l18);color:var(--label)}
 body.ponte #transport{display:flex}body.ponte #a4d{display:block}body.ponte .hud .a4d{display:inline-flex}
 body.a4d.ponte #view{bottom:var(--tr)}
 svg.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}

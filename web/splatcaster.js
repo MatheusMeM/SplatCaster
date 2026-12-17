@@ -791,7 +791,7 @@
   function projeto1() {  // the skeleton: changes only with the project or the open training, so polls never reload the viewer
     const s = pjCena(); if (!s) return semCena();
     const v = pjVer(s), T = v && TIPO[tipo(v)];
-    const vis = v ? `<div class="vis" id="pjVis"><div class="vtl"><b title="${esc(v.id)}">${esc(v.id)}</b><span class="pill ${T.cls}">${t("type." + tipo(v))}</span>${v.id === s.padrao ? `<span class="pill">${t("pj.default_pill")}</span>` : ""}${dB(v) != null ? `<span class="pill">${fmt(dB(v), 2)} dB</span>` : ""}${v.nota ? `<small title="${esc(v.nota)}">${esc(v.nota)}</small>` : ""}</div>
+    const vis = v ? `<div class="vis" id="pjVis"><div class="vtl"><b title="${esc(v.id)}">${esc(v.id)}</b><span class="pill ${T.cls}">${t("type." + tipo(v))}</span>${v.id === s.padrao ? `<span class="pill">${t(s.fixo ? "pj.default_pill" : "pj.latest_pill")}</span>` : ""}${dB(v) != null ? `<span class="pill">${fmt(dB(v), 2)} dB</span>` : ""}${v.nota ? `<small title="${esc(v.nota)}">${esc(v.nota)}</small>` : ""}</div>
         <iframe src="${esc(T.src(s, v))}" title="${esc(v.id)}" allow="fullscreen"></iframe>
         <div class="ctl">${T.ctl(s, v)}<span class="esp"></span><button class="b sm" data-cheia>${t("pj.fullscreen")}</button></div></div>`
       : `<div class="vis" id="pjVis"><div class="vzv" id="pjNovo"></div></div>`;
@@ -841,15 +841,16 @@
       ["pj.s1", fr != null ? fmt(fr) : "—", fr != null ? (s.fora ? t("pj.out", {n: s.fora}) : t(s.kind === "video" ? "pj.frames" : "pj.photos_d")) : t(s.externo && p ? "pj.instudy" : "pj.nophotos"), s.cena ? `#photos?${qgn({group: s.cena.g, name: s.cena.n})}` : !s.externo && `#photos?${qgn(s)}`, fr == null],
       ["pj.s2", ...poses, null, s.sfm !== "ok"],
       ["pj.s3", ...treino, null, !n && !rodando && !trab, p && !n && s.sfm === "ok" && !rodando && !trab],
-      ["pj.s4", pad ? pad.id : "—", pad ? t("pj.default") : t("pj.after"), null, !pad],
+      ["pj.s4", pad ? pad.id : "—", pad ? t(s.fixo ? "pj.default" : "pj.latest") : t("pj.after"), null, !pad],
     ];
     set("pjEt", et.map(([k, val, d, h, ap, agora], i) => `<${h ? `a href="${esc(h)}"` : "div"} class="card et ${ap ? "ap" : ""} ${agora ? "atual" : ""}"><span class="lbl"><i></i>${i + 1} · ${t(k)}</span><div class="v" title="${esc(val)}">${esc(val)}</div><div class="d" title="${esc(d)}">${esc(d)}</div></${h ? "a" : "div"}>`).join(""));
     const falhas = Object.entries(s.rodadas || {}).filter(([k, e]) => e && !jobs(s).some(j => j.preset === k));
     const linhas = jobs(s).map(j => `<a class="pjt" href="#queue"><b>${esc(j.preset || t("step." + j.etapa))}</b><span class="db"><span class="dot ${j.status === "rodando" ? "r" : "o"}"></span> ${t(j.status === "rodando" ? "pj.running" : "pj.queued")}</span>${j.espera ? `<small title="${esc(j.espera)}">${esc(j.espera)}</small>` : ""}</a>`).join("")
       + falhas.map(([k, e]) => `<div class="pjt"><b>${esc(k)}</b><span class="db"><span class="dot w"></span> ${t("pj.failed")}</span><small title="${esc(e)}">${esc(e)}</small></div>`).join("");
     set("pjTr", `<div class="cab"><span class="lbl">${t("pj.list", {n})}</span>${p ? `<button class="b sm" data-treino>${ic("mais")}${t("pj.new")}</button>` : ""}</div>
-      ${linhas && !n ? `<div class="lista">${linhas}</div>` : ""}${n ? `<div class="lista">${linhas}${vs.map(x => `<a class="pjt ${x === v ? "on" : ""}" href="${esc(pjHref(s, x.id))}"><b title="${esc(x.id)}">${esc(x.id)}</b><span class="db ${dB(x) != null && dB(x) === melhor ? "melhor" : ""}">${dB(x) != null ? fmt(dB(x), 2) + " dB" : "—"}</span>${x.gerador ? `<small title="${esc(x.gerador)}">${esc(x.gerador)}</small>` : ""}
-        <span class="tg"><span class="pill ${TIPO[tipo(x)].cls}">${t("type." + tipo(x))}</span>${x.id === s.padrao ? `<span class="pill">${t("pj.default_pill")}</span>` : ""}${x.mb != null ? `<span class="pill">${fmt(x.mb, x.mb < 10 ? 1 : 0)} MB</span>` : ""}</span></a>`).join("")}</div>
+      ${n > 1 ? `<label class="abre"><span class="lbl">${t("pj.opens")}</span><select class="ord" data-abre><option value="">${t("pj.opens_last")}</option>${vs.map(x => `<option value="${esc(x.id)}"${x.id === s.fixo ? " selected" : ""}>${esc(x.id)}</option>`).join("")}</select></label>` : ""}
+      ${linhas && !n ? `<div class="lista">${linhas}</div>` : ""}${n ? `<div class="lista">${linhas}${vs.map(x => `<a class="pjt ${x === v ? "on" : ""}" href="${esc(pjHref(s, x.id))}" data-vid="${esc(x.id)}"><b title="${esc(x.id)}">${esc(x.id)}</b><span class="db ${dB(x) != null && dB(x) === melhor ? "melhor" : ""}">${dB(x) != null ? fmt(dB(x), 2) + " dB" : "—"}</span>${x.gerador ? `<small title="${esc(x.gerador)}">${esc(x.gerador)}</small>` : ""}
+        <span class="tg"><span class="pill ${TIPO[tipo(x)].cls}">${t("type." + tipo(x))}</span>${x.id === s.padrao ? `<span class="pill">${t(s.fixo ? "pj.default_pill" : "pj.latest_pill")}</span>` : ""}${x.mb != null ? `<span class="pill">${fmt(x.mb, x.mb < 10 ? 1 : 0)} MB</span>` : ""}</span></a>`).join("")}</div>
         <div class="pe">${t("pj.hint")}</div>` : `<div class="pe" style="border:0;margin:0;padding:0">${t(p ? "pj.hint0" : s.deleted ? "pj.deleted" : "pj.outside_long")}</div>`}`);
     set("pjNovo", `<div><h3>${t("pj.none_t")}</h3><p>${t(p ? "pj.none_p" : s.deleted ? "pj.deleted" : "pj.outside_long")}</p>${p ? escolha(s) : ""}</div>`);
     const G = (s.midias || []).filter(g => g.itens.length);
@@ -878,6 +879,21 @@
   const TELA = {projects: projetos, queue: fila, methods: metodos, knowledge: saber, agents: agentes, settings: ajustes, project: projeto1, photos: quadro("photos"), viewer: quadro("viewer"), plan: plano, docs, setup: primeiro};
   let sig = "";
   const campo = e => Object.keys(e.form.dataset)[0] + "." + e.name;
+  document.addEventListener("change", async e => {  // which training the project card opens: fixed, or the last edited
+    const el = e.target.closest?.("[data-abre]"), s = el && pjCena(); if (s) abreFixa(s, el.value);
+  });
+  async function abreFixa(s, v) {
+    try { await P.api(`/api/abre?${qgn(s)}&v=${encodeURIComponent(v)}`, ""); } catch (x) { alert(x.message); }
+    await pollState(); render(true);
+  }
+  // right click on a training: make it the one the project card opens, or go back to the last edited
+  document.addEventListener("contextmenu", e => {
+    const a = e.target.closest?.("#pjTr [data-vid]"), s = a && pjCena(); $("ctx")?.remove(); if (!s) return;
+    e.preventDefault(); const v = a.dataset.vid, fixo = v === s.fixo;
+    document.body.insertAdjacentHTML("beforeend", `<div id="ctx" role="menu" style="left:${Math.min(e.clientX, innerWidth - 230)}px;top:${Math.min(e.clientY, innerHeight - 60)}px"><button role="menuitem" data-ctx="${fixo ? "" : esc(v)}">${t(fixo ? "pj.ctx_unpin" : "pj.ctx_pin")}</button></div>`);
+  });
+  document.addEventListener("click", e => { const b = e.target.closest?.("[data-ctx]"); $("ctx")?.remove(); if (b) { e.preventDefault(); abreFixa(pjCena(), b.dataset.ctx); } }, true);
+  document.addEventListener("keydown", e => { if (e.key === "Escape") $("ctx")?.remove(); });
   document.addEventListener("change", e => { const o = e.target.matches?.("[data-modelo] [name=prov]") && e.target.selectedOptions[0]; if (o) e.target.form.url.value = o.dataset.url; });
   function render(force) {
     const r = rota(), html = avisoMotor() + TELA[r](), ag = agora(), s = r + html + ag;
