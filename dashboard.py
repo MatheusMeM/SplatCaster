@@ -16,6 +16,7 @@ import saber  # lições, papers, Ask
 import mcp_server  # /mcp para agentes
 import metodos as M  # plugins de método e pipelines
 import modelo  # o modelo de IA do próprio usuário
+import motores  # COLMAP, ffmpeg e treinador: o que há, o que falta
 import terminal  # o Claude Code do PC da pessoa, num terminal
 
 HERE = Path(__file__).parent
@@ -307,7 +308,7 @@ def dataset(d):
 def build_json():
     log = max(R.REPOS.glob("build*.log"), key=lambda p: p.stat().st_mtime, default=R.REPOS / "build.log")
     tail = log.read_text(encoding="utf8", errors="replace").strip().splitlines()[-1:] if log.exists() else []
-    return dict(exe=R.LFS.exists(), motor=R.LFS.exists() or R.brush().exists(), colmap=bool(shutil.which(R.COLMAP) and shutil.which("ffmpeg")), tail=tail[0][-200:] if tail else "")
+    return dict(exe=R.LFS.exists(), faltam=motores.faltando(), tail=tail[0][-200:] if tail else "")
 
 
 def scene(group, name):
@@ -762,6 +763,7 @@ def enfileirar_teste(group, name, nome, refaz=False):
 
 
 def enfileirar(group, name, etapa, preset=None, refaz=False):
+    motores.exige()
     if etapa == "teste":
         R.preset(preset)  # preset errado não pode custar o preparo de um estudo
     if group == "estudos":
@@ -1002,6 +1004,8 @@ def fila_passo():
             if mudou:
                 fila_gravar(jobs)
             return
+        sem = motores.faltando() if any(j["status"] == "na_fila" for j in jobs) else []
+        sem = sem and "falta instalar ou apontar: " + "; ".join(motores.PORQUE[k] for k in sem)
         nossos = {j["pid"] for j in jobs if j["status"] == "rodando"}
         for etapa in ETAPAS:
             if any(j["status"] == "rodando" and j["etapa"] == etapa for j in jobs):
@@ -1014,7 +1018,7 @@ def fila_passo():
                 gpu = treino_de_teste(jobs)
             for prox in [j for j in jobs if j["status"] == "na_fila" and j["etapa"] == etapa]:
                 st = R.state(scene(prox["g"], prox["n"]))
-                motivo = gpu
+                motivo = sem or gpu
                 if not motivo and etapa == "lichtfeld" and st.get("sfm_status") != "ok":
                     if colmap_vem(prox["g"], prox["n"]):
                         motivo = "esperando o COLMAP desta cena"
@@ -1660,6 +1664,11 @@ class H(SimpleHTTPRequestHandler):
                 return self.send_json(tags_gravar(json.loads(body or b"{}")))
             if u.path == "/api/presets":
                 return self.send_json(salvar_presets(json.loads(body or b"[]")))
+            if u.path == "/api/motores":  # só lê: o que está em uso, o que falta e o que a busca achou
+                return self.send_json(motores.procurar() if q.get("procurar") == "1" else motores.estado())
+            if u.path == "/api/motores/usar":  # a pessoa escolheu na tela um programa que já existe
+                d = json.loads(body or b"{}")
+                return self.send_json(motores.usar(str(d.get("id")), str(d.get("caminho") or "")))
             if u.path == "/api/plugins/instalar":  # o usuário viu licença e tamanho e confirmou na tela
                 return self.send_json({k: v for k, v in M.instalar(q["id"], q.get("ok") == "1").items() if k != "thread"})
             if u.path == "/api/pipeline":

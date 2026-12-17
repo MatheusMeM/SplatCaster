@@ -455,7 +455,12 @@ body.arrastando .main{outline:2px dashed var(--pri);outline-offset:-8px}
 .setup{max-width:640px;margin:6vh auto 0;display:flex;flex-direction:column;gap:16px}
 .setup h1{font:500 32px/1.15 var(--display);margin:0;text-wrap:balance}
 .setup p{margin:0;color:var(--body)}
-.setup .card{display:flex;flex-direction:column;gap:6px}
+.setup .card{display:flex;flex-direction:column;gap:8px}
+.ach{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:13px}
+.ach .b{margin-left:auto}
+.cam{font:12.5px/1.4 ui-monospace,Consolas,monospace;overflow-wrap:anywhere;min-width:0}
+.warn.mot{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 16px}
+.warn.mot .b{margin-left:auto}
 /* queueing veil: from the click on Run training until the new state is on screen */
 .carr{overflow:hidden;border:1px solid var(--l30);border-radius:14px;background:#0d0d0d;box-shadow:0 20px 60px rgba(0,0,0,.6);color:var(--fg);padding:26px 32px 24px;width:min(380px,calc(100vw - 32px));text-align:center}
 .carr[open]{display:grid;justify-items:center;gap:6px;animation:surge .15s ease-out}

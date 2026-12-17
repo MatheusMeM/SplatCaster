@@ -18,6 +18,7 @@ R.ROOT = TMP
 R.PRESETS = TMP / "presets.json"
 R.LFS = TMP / "LichtFeld-Studio.exe"
 R.LFS.write_bytes(b"")
+M.motores.exige = lambda: None  # a máquina do teste pode não ter COLMAP; o bloqueio tem teste em test_fila e test_motores
 LEGADO = json.loads((Path(__file__).parent / "presets.example.json").read_text(encoding="utf8")) + [
     dict(nome="estranho", lfs={"iters": 1234, "flags": ["--xyz"]})]
 R.PRESETS.write_text(json.dumps(LEGADO), encoding="utf8")
@@ -139,12 +140,12 @@ try:
         raise AssertionError("aceitou sha256 errado")
     except SystemExit as e:
         assert "sha256" in str(e) and not R.brush().exists()
-    assert D.build_json()["motor"] and "lichtfeld" not in M.faltando(dict(etapas=[dict(plugin="lichtfeld")]))
+    assert "treino" not in D.build_json()["faltam"] and "lichtfeld" not in M.faltando(dict(etapas=[dict(plugin="lichtfeld")]))
     R.LFS.unlink()
-    assert not D.build_json()["motor"] and M.faltando(dict(etapas=[dict(plugin="lichtfeld")])) == ["lichtfeld"]
+    assert "treino" in D.build_json()["faltam"] and M.faltando(dict(etapas=[dict(plugin="lichtfeld")])) == ["lichtfeld"]
     instala.instala(M.pasta("brush"), TMP.as_uri() + "/", {maq: ("b.zip", sha)})
     assert sorted(p.name for p in M.pasta("brush").iterdir()) == ["LICENSE", "brush_app" + R.SO.EXE]
-    assert D.build_json()["motor"] and M.faltando(dict(etapas=[dict(plugin="lichtfeld")])) == []
+    assert "treino" not in D.build_json()["faltam"] and M.faltando(dict(etapas=[dict(plugin="lichtfeld")])) == []
     visto, run0 = [], R.run
 
     def brush_falso(cmd, log, **k):

@@ -1,6 +1,6 @@
 // SplatCaster como programa: janela própria, bandeja e o servidor Python que vem dentro do instalador.
 // Fechar a janela deixa na bandeja; "Sair" encerra o servidor. Os jobs da fila são processos à parte e seguem.
-const { app, BrowserWindow, Menu, Tray, dialog, nativeImage, shell } = require("electron");
+const { app, BrowserWindow, Menu, Tray, dialog, ipcMain, nativeImage, shell } = require("electron");
 const { spawn } = require("child_process");
 const fs = require("fs"), net = require("net"), os = require("os"), path = require("path");
 
@@ -58,7 +58,7 @@ function trocaConfig() {  // quem já tem cenas aponta para o splatcaster.json d
 
 function abre() {
   if (janela) { janela.show(); return janela.focus(); }
-  janela = new BrowserWindow({ width: 1440, height: 900, minWidth: 380, minHeight: 480, backgroundColor: "#000000", icon: path.join(__dirname, "icon.png"), title: "SplatCaster" });
+  janela = new BrowserWindow({ width: 1440, height: 900, minWidth: 380, minHeight: 480, backgroundColor: "#000000", icon: path.join(__dirname, "icon.png"), title: "SplatCaster", webPreferences: { preload: path.join(__dirname, "preload.js") } });
   janela.on("close", e => { if (!saindo) { e.preventDefault(); janela.hide(); } });
   const fora = u => !url || new URL(u).origin !== new URL(url).origin;
   const externo = u => { if (/^https?:/.test(u)) shell.openExternal(u); };
@@ -71,6 +71,7 @@ if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.setAppUserModelId("com.feiticariaindustrial.splatcaster");
   app.on("second-instance", abre).on("activate", abre).on("window-all-closed", () => {}).on("before-quit", () => { saindo = true; }).on("will-quit", () => servidor?.kill());
+  ipcMain.handle("escolhe", async (_, nome) => (await dialog.showOpenDialog(janela, { title: String(nome), properties: ["openFile"], filters: WIN ? [{ name: String(nome), extensions: ["exe"] }] : [] })).filePaths[0]);
   app.whenReady().then(() => {
     if (WIN) Menu.setApplicationMenu(null);  // no Mac o menu padrão dá copiar, colar e sair
     bandeja = new Tray(nativeImage.createFromPath(path.join(__dirname, "icon.png")).resize({ width: WIN ? 32 : 18 }));

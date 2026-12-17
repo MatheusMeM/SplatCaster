@@ -10,16 +10,16 @@ from pathlib import Path
 # Caminhos por máquina: splatcaster.json ao lado deste arquivo (fora do git), ou a env SPLATCASTER_CONFIG, sobrescreve as chaves que tiver.
 # Sem o arquivo, tudo fica em ~/SplatCaster (ou na env SPLATCASTER_BASE) e os programas são procurados no PATH.
 _BASE = Path(os.environ.get("SPLATCASTER_BASE") or Path.home() / "SplatCaster")
-CFG = dict(root=str(_BASE / "data"), colmap="colmap", lfs="LichtFeld-Studio",
+CFG = dict(root=str(_BASE / "data"), colmap="colmap", lfs="LichtFeld-Studio", brush=None,
            repos=str(_BASE / "repos"), splat_repair=str(_BASE / "repos" / "splat-repair" / "app"),
            relatorio=str(_BASE / "relatorios"),
            catalog=None,   # JSON com os grupos de cenas da varredura (ver catalog.example.json)
            estudos=None,   # pasta com <subprojeto>/docs/painel.json (splats prontos de outros estudos)
            midias=[],      # pastas com <estudo>/00_GESTAO/painel.json (vídeos, HTML, imagens de estudo)
            path_extra=[])  # pastas somadas ao PATH dos filhos (DLLs de CUDA, por exemplo)
-_local = Path(os.environ.get("SPLATCASTER_CONFIG") or Path(__file__).resolve().parent / "splatcaster.json")
-if _local.exists():
-    CFG.update(json.loads(_local.read_text(encoding="utf8")))
+CONFIG = Path(os.environ.get("SPLATCASTER_CONFIG") or Path(__file__).resolve().parent / "splatcaster.json")
+if CONFIG.exists():
+    CFG.update(json.loads(CONFIG.read_text(encoding="utf8")))
 import plataforma as SO
 
 ROOT = Path(CFG["root"])
@@ -417,8 +417,8 @@ def gpu_lock():
 
 
 def brush():
-    """Motor de treino que o SplatCaster instala sozinho (plugins/brush): Windows e macOS, sem CUDA."""
-    return ROOT / "plugins" / "brush" / f"brush_app{SO.EXE}"
+    """Brush que a pessoa apontou (splatcaster.json) ou o que o SplatCaster instalou (plugins/brush): Windows e macOS, sem CUDA."""
+    return Path(CFG["brush"]) if CFG.get("brush") else ROOT / "plugins" / "brush" / f"brush_app{SO.EXE}"
 
 
 def le_psnr(txt):

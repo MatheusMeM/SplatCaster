@@ -14,6 +14,7 @@ import threading
 import time
 from pathlib import Path
 
+import motores
 import splat_runner as R
 
 HERE = Path(__file__).resolve().parent
@@ -72,7 +73,7 @@ def instalado(m):
     if m.get("nativo") == "lichtfeld":
         return R.LFS.exists()
     if m.get("nativo") == "colmap":
-        return bool(shutil.which(R.COLMAP) and shutil.which("ffmpeg"))  # da máquina ou o que o painel instalou (R.COLMAP_ENV está no PATH)
+        return not {"colmap", "ffmpeg"} & set(motores.faltando())  # da máquina ou o que o painel instalou (R.COLMAP_ENV está no PATH)
     if m.get("nativo"):
         return True
     if m.get("maquina"):
@@ -255,6 +256,8 @@ def _instala(m):
             rc = R.run(argv(passo, base_sub(m)), log, timeout=3 * 3600, cwd=d)
             if rc:
                 raise RuntimeError(f"passo {k} saiu com código {rc}; veja {log}")
+        if m.get("nativo") == "colmap" and "colmap" in motores.faltando():  # o caminho antigo do splatcaster.json não existe mais
+            motores.usar("colmap", d / "env")
         if m.get("nativo") and not instalado(m):
             raise RuntimeError(f"instalou, mas o programa não apareceu; veja {log}")
         (d / "instalado.json").write_text(json.dumps(dict(id=m["id"], quando=time.strftime("%Y-%m-%d %H:%M"))), encoding="utf8")

@@ -19,7 +19,7 @@ The server enforces three rules: one GPU job at a time, COLMAP SIFT runs on the 
 ## Install the app
 
 The Windows installer (`.exe`) contains the window, its own Python and the server. Nothing else has to be installed first.
-On the first run, one screen shows what is missing, with license and size, and one button downloads it from the official sources:
+On the first run, the Engines page searches this computer for COLMAP, ffmpeg and a training engine (LichtFeld Studio or Brush). For each one, you use what was found, choose the file, or install it in the data folder. Nothing is downloaded before you click Install and confirm the license and size. Until the engines are in place, the queue and training stay blocked and the page says why. The official sources are:
 
 - COLMAP (BSD-3-Clause) and ffmpeg (LGPL), from conda-forge.
 - Brush (Apache-2.0), a trainer that needs no CUDA. With LichtFeld Studio configured, LichtFeld is used instead.

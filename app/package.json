@@ -1,7 +1,7 @@
 {
   "name": "splatcaster",
   "productName": "SplatCaster",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Photos and videos to point clouds and Gaussian splats",
   "author": "Feitiçaria Industrial",
   "repository": "github:MatheusMeM/SplatCaster",
@@ -20,7 +20,7 @@
   "build": {
     "appId": "com.feiticariaindustrial.splatcaster",
     "artifactName": "SplatCaster-${version}-${os}-${arch}.${ext}",
-    "files": ["main.js", "icon.png"],
+    "files": ["main.js", "preload.js", "icon.png"],
     "extraResources": [
       {"from": "..", "to": "servidor", "filter": ["LICENSE", "*.py", "!test_*.py", "*.example.json", "web/**/*", "plugins/**/*", "!**/__pycache__/**"]},
       {"from": "recursos/${os}-${arch}", "to": "."}

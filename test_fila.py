@@ -58,6 +58,18 @@ def erro(fn, *a, tipo=RuntimeError):
 
 
 try:
+    # sem motores: nada entra na fila, o erro diz o que falta, e o que já esperava não começa
+    D.motores.faltando = lambda: ["colmap", "treino"]
+    for a in (("colmap",), ("lichtfeld",), ("teste", "baseline")):
+        m = erro(D.enfileirar, "tst", "cena_t", *a)
+        assert "COLMAP" in m and "Brush" in m and "ffmpeg" not in m, m
+    assert not D.fila_ler()
+    D.fila_gravar([dict(id="s", g="tst", n="cena_t", etapa="colmap", status="na_fila", criado=0)])
+    D.fila_passo()
+    assert D.fila_ler()[0]["status"] == "na_fila" and "COLMAP" in D.fila_ler()[0]["espera"], D.fila_ler()
+    D.fila_gravar([])
+    D.motores.faltando = lambda: []
+
     # piso de registro
     assert R.piso(150) == 90 and R.piso(21) == 20 and R.piso(0) == 20
     assert not R.sfm_ok(dict(sfm_status="ok", registered=2, frames=150))

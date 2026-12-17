@@ -269,17 +269,50 @@
     if (m.nativo && !m.instalavel) return `<span class="pill no">${t("m.notbuilt")}</span>`;
     return `<button class="b sm p" data-inst="${esc(m.id)}">${t("pl.install")}</button>`;
   }
-  // ---- First run: what is missing to process a scene, with license and size, in one button
-  const faltaMotor = () => [S?.build?.colmap === false && "colmap", S?.build?.motor === false && "brush"].filter(Boolean);
+  // ---- Engines: what is in use, what this computer already has, and the choice: use it, point to it or install it. Nothing downloads without that click
+  const faltaMotor = () => S?.build?.faltam || [];
+  const nomeMotor = k => t("su." + k);
+  let MO = null, tmo = null;
+  async function carregaMotores(procura) {
+    clearTimeout(tmo);
+    try { MO = await P.api("/api/motores" + (procura ? "?procurar=1" : "")); } catch (e) { MO = {erro: e.message}; }
+    if (S?.build && MO.faltando) S.build.faltam = MO.faltando;
+    render();
+    if (rota() === "setup" && (MO.busca?.estado === "procurando" || MT.cat?.plugins.some(m => m.status === "instalando"))) tmo = setTimeout(carregaMotores, 1500);
+  }
+  function bloqueado() {  // no engines, no queue: says what is missing and why, and offers the page that solves it
+    const f = faltaMotor(); if (!f.length) return false;
+    if (confirm(t("su.blocked") + "\n\n" + f.map(k => `• ${nomeMotor(k)}: ${t("su." + k + "txt")}`).join("\n") + "\n\n" + t("su.open"))) location.hash = "setup";
+    return true;
+  }
+  const avisoMotor = () => faltaMotor().length && !["setup", "agents"].includes(rota())
+    ? `<div class="warn mot"><span>${t("su.banner", {l: faltaMotor().map(nomeMotor).join(", ")})}</span><a class="b sm" href="#setup">${t("su.fix")}</a></div>` : "";
+  const serveMotor = k => a => a.id === k || k === "treino" && (a.id === "lichtfeld" || a.id === "brush");
+  const achadosOk = k => (MO?.busca?.achados || []).filter(a => serveMotor(k)(a) && !a.erro);
+  function cardMotor(k) {
+    const uso = Object.entries(MO.em_uso).filter(([id]) => serveMotor(k)({id})), falta = MO.faltando.includes(k), m = plg(k === "treino" ? "brush" : "colmap");
+    const cam = c => `<span class="cam" title="${esc(c)}">${esc(c)}</span>`;
+    const L = (MO.busca.achados || []).filter(serveMotor(k)), busca = MO.busca.estado === "procurando";
+    const nome = id => k === "treino" ? `<b>${id === "brush" ? "Brush" : "LichtFeld Studio"}</b> ` : "";
+    return `<div class="card"><div class="kv"><b>${nomeMotor(k)}</b><span class="pill ${falta ? "no" : "ok"}">${t(falta ? "su.missing" : "su.inuse")}</span></div>
+      <div class="sub">${t("su." + k + "txt")}</div>
+      ${falta ? `${L.map(a => `<div class="ach">${nome(a.id)}${cam(a.caminho)}${a.erro ? `<span class="sub">${esc(a.erro)}</span>` : `<button class="b sm" data-usar="${esc(a.id)}" data-cam="${esc(a.caminho)}">${t("su.use")}</button>`}</div>`).join("")}
+        ${L.length ? "" : `<div class="sub">${t(busca ? "su.searching" : "su.notfound")}</div>`}
+        <div class="kv"><button class="b sm" data-aponta="${k}">${t("su.point")}</button>${m ? (m.status === "disponivel" ? `<button class="b sm" data-inst="${esc(m.id)}">${t("su.install", {m: k === "treino" ? "Brush" : "COLMAP + ffmpeg", size: P.mb(m.tamanho_mb * 2 ** 20)})}</button>` : botaoPlugin(m)) : ""}</div>
+        ${m?.status.startsWith("erro") ? `<div class="warn">${esc(m.status)}</div>` : ""}`
+      : uso.map(([id, u]) => `<div class="ach">${nome(id)}${cam(u.caminho)}<span class="sub">${t(u.origem === "splatcaster" ? "su.ours" : "su.machine")}</span></div>`).join("") + `<div class="kv"><button class="b sm" data-aponta="${k}">${t("su.point")}</button></div>`}</div>`;
+  }
   function primeiro() {
-    if (!S || !MT.cat) return `<div class="vazio">${t("loading")}</div>`;
-    if (MT.cat.erro) return `<div class="vazio">${esc(MT.cat.erro)} <button class="b sm" data-mretry>${t("pl.reload")}</button></div>`;
-    const f = faltaMotor(), L = f.map(plg).filter(Boolean), baixando = L.some(m => m.status === "instalando");
-    if (!f.length) return `<div class="setup"><h1>${t("su.ready")}</h1><p>${t("su.readytxt")}</p><div><button class="b p" data-novo>${t("new_project")}</button></div></div>`;
-    return `<div class="setup"><h1>${t("su.title")}</h1><p>${t("su.txt")}</p>
-      ${L.map(m => `<div class="card"><div class="kv"><b>${t("su." + m.id)}</b>${m.status === "disponivel" ? `<span class="pill">≈ ${P.mb(m.tamanho_mb * 2 ** 20)}</span>` : botaoPlugin(m)}</div>
-        <div class="sub">${t("su." + m.id + "txt")}</div><div class="sub">${t("pl.license")}: ${link(m.repo, esc(m.licenca))}</div>${m.status.startsWith("erro") ? `<div class="warn">${esc(m.status)}</div>` : ""}</div>`).join("")}
-      <div class="kv"><button class="b p" data-suall${baixando ? " disabled" : ""}>${t(baixando ? "su.wait" : "su.go")}</button><a class="b g" href="#projects">${t("su.later")}</a></div></div>`;
+    if (!S || !MT.cat || !MO) return `<div class="vazio">${t("loading")}</div>`;
+    if (MT.cat.erro || MO.erro) return `<div class="vazio">${esc(MT.cat.erro || MO.erro)} <button class="b sm" data-mretry>${t("pl.reload")}</button></div>`;
+    const f = MO.faltando, tudoAqui = f.length && f.every(k => achadosOk(k).length), busca = MO.busca.estado === "procurando";
+    return `<div class="setup"><h1>${t(f.length ? "su.title" : "su.ready")}</h1><p>${t(f.length ? "su.txt" : "su.readytxt", {p: MO.pasta})}</p>
+      <div class="kv">${f.length ? `${tudoAqui ? `<button class="b p" data-usatudo>${t("su.useall")}</button>` : ""}<button class="b" data-procura ${busca ? "disabled" : ""}>${t(busca ? "su.searching" : "su.again")}</button><a class="b g" href="#projects">${t("su.later")}</a>` : `<button class="b p" data-novo>${t("new_project")}</button>`}</div>
+      ${["colmap", "ffmpeg", "treino"].map(cardMotor).join("")}</div>`;
+  }
+  async function usaMotor(id, caminho) {
+    try { MO = {...MO, ...await P.api("/api/motores/usar", JSON.stringify({id, caminho}))}; S.build.faltam = MO.faltando; } catch (x) { alert(x.message); }
+    render(true);
   }
   function pipes() {
     const L = PR.presets || [];
@@ -575,7 +608,7 @@
         <div class="fm"><span>${t("s.dates")}</span><b>${new Intl.DateTimeFormat(lang, {dateStyle: "short", timeStyle: "short"}).format(d * 1000)}</b><span class="sub">Intl.DateTimeFormat</span></div>
         <div class="fm"><span>${t("s.api")}</span><b>${t("s.english")}</b><span class="sub">${t("s.apisub")}</span></div></div>
       <div class="card"><span class="lbl">${t("s.pages")}</span><div class="docs" style="margin-top:6px">
-        <a href="classic.html"><span>${t("s.classic")}</span><small>classic.html</small></a><a href="controle.html"><span>${t("s.activity")}</span><small>controle.html</small></a>
+        <a href="#setup"><span>${t("su.page")}</span><small>COLMAP · ffmpeg · LichtFeld / Brush</small></a><a href="classic.html"><span>${t("s.classic")}</span><small>classic.html</small></a><a href="controle.html"><span>${t("s.activity")}</span><small>controle.html</small></a>
         <a href="testes.html"><span>${t("s.tests")}</span><small>testes.html</small></a><a href="plano.html"><span>${t("k.plan")}</span><small>plano.html</small></a></div></div></div>`;
   }
 
@@ -692,7 +725,7 @@
   const campo = e => Object.keys(e.form.dataset)[0] + "." + e.name;
   document.addEventListener("change", e => { const o = e.target.matches?.("[data-modelo] [name=prov]") && e.target.selectedOptions[0]; if (o) e.target.form.url.value = o.dataset.url; });
   function render(force) {
-    const r = rota(), html = TELA[r](), ag = agora(), s = r + html + ag;
+    const r = rota(), html = avisoMotor() + TELA[r](), ag = agora(), s = r + html + ag;
     // project: a forced redraw keeps the skeleton (and the viewer) when it did not change; the parts update below
     if ((!force || r === "project") && s === sig) { if (r === "project") pjParciais(force); return selbar(); }
     sig = s; PJ.sig = {};
@@ -772,6 +805,7 @@
     if (rota() === "project" && !PR) { try { PR = await P.get("/api/presets"); } catch (e) {} render(); }
     if (rota() === "methods" && !PR) { try { PR = await P.get("/api/presets"); } catch (e) { PR = {presets: []}; } render(); }
     if (["methods", "queue", "project", "setup"].includes(rota()) && !MT.cat) carregaMetodos();
+    if (rota() === "setup") await carregaMotores(!MO && faltaMotor().length > 0);
     if (rota() === "queue") pollFila();
   }
   addEventListener("hashchange", () => {
@@ -852,7 +886,7 @@
     const ch = el.closest("[data-cheia]");
     if (ch) { ch.textContent = t($("pjVis").classList.toggle("cheia") ? "pj.exitfull" : "pj.fullscreen"); return; }
     if (el.closest("[data-rodar]")) {
-      const s = pjCena(); if (!s || enviando) return;
+      const s = pjCena(); if (!s || enviando || bloqueado()) return;
       const q = qgn(s), m = PJ.mod, nome = m || t("pj.recipe"), refaz = m && s.rodadas?.[m] != null;
       const troca = refaz && !s.rodadas[m] ? t("pj.replace_run") : !m && (s.externo ? s.cena?.train : s.train) === "ok" ? t("pj.replace") : "";
       if (troca && !confirm(t("pj.runconfirm", {m: nome, p: s.titulo || s.name}) + " " + troca)) return;  // asks only when a result is lost
@@ -896,24 +930,28 @@
     const ef = el.closest("[data-ef]"); if (ef) { MT.ef = ef.dataset.ef; return render(true); }
     const pe = el.closest("[data-pe]"); if (pe) { abreEd(pe.dataset.pe); return render(true); }
     if (el.closest("[data-pnovo]")) { if (!MT.cat || MT.cat.erro) return; abreEd(); return render(true); }
-    if (el.closest("[data-mretry]")) { MT.cat = null; render(true); return carregaMetodos(); }
-    if (el.closest("[data-suall]")) {  // license and size are on this screen: no second confirmation
-      for (const id of faltaMotor()) try { await P.api(`/api/plugins/instalar?id=${id}&ok=1`); } catch (x) { alert(x.message); }
-      return carregaMetodos(); }
+    if (el.closest("[data-mretry]")) { MT.cat = null; render(true); if (rota() === "setup") carregaMotores(); return carregaMetodos(); }
+    const us = el.closest("[data-usar]"); if (us) return usaMotor(us.dataset.usar, us.dataset.cam);
+    if (el.closest("[data-usatudo]")) { for (const k of MO.faltando) { const a = achadosOk(k)[0]; if (a) await usaMotor(a.id, a.caminho); } return; }
+    if (el.closest("[data-procura]")) return carregaMotores(true);
+    const apt = el.closest("[data-aponta]");
+    if (apt) { const k = apt.dataset.aponta, c = window.splatcaster ? await window.splatcaster.escolhe(nomeMotor(k)) : prompt(t("su.path", {m: nomeMotor(k)}));  // the browser has no file path: only the app has the picker
+      return c ? usaMotor(k, c) : undefined; }
     const ins = el.closest("[data-inst]");
     if (ins) { const m = plg(ins.dataset.inst);
-      if (!confirm(t("pl.confirm", {nome: m.nome, lic: m.licenca, size: m.tamanho_mb ? P.mb(m.tamanho_mb * 2 ** 20) : "—"}) + (m.comercial === false ? "\n" + t("pl.noncomwarn") : ""))) return;
-      try { await P.api(`/api/plugins/instalar?id=${encodeURIComponent(m.id)}&ok=1`); } catch (x) { alert(x.message); } return carregaMetodos(); }
+      if (!confirm(t("pl.confirm", {nome: m.nome, lic: m.licenca, size: m.tamanho_mb ? P.mb(m.tamanho_mb * 2 ** 20) + (m.disco_mb ? t("pl.disk", {d: P.mb(m.disco_mb * 2 ** 20)}) : "") : "—"}) + (m.comercial === false ? "\n" + t("pl.noncomwarn") : ""))) return;
+      try { await P.api(`/api/plugins/instalar?id=${encodeURIComponent(m.id)}&ok=1`); } catch (x) { alert(x.message); } await carregaMetodos(); return rota() === "setup" ? carregaMotores() : undefined; }
     const rm = el.closest("[data-rm]"); if (rm) { MT.ed.etapas.splice(+rm.dataset.rm, 1); arruma(MT.ed); MT.msg = null; return render(true); }
     const pc = el.closest("[data-pc]"); if (pc) { const k = pc.dataset.pc; MT.cenas.has(k) ? MT.cenas.delete(k) : MT.cenas.add(k); return render(true); }
     if (el.closest("[data-psave]")) return salvaPipe();
-    if (el.closest("[data-pq]")) { if (confirm(t("pl.enqconfirm", {n: MT.cenas.size, nome: MT.ed.nome}))) enfileiraPipe(); return; }
+    if (el.closest("[data-pq]")) { if (!bloqueado() && confirm(t("pl.enqconfirm", {n: MT.cenas.size, nome: MT.ed.nome}))) enfileiraPipe(); return; }
     const mvb = el.closest("[data-mover]");
     if (mvb) { const L = [...document.querySelectorAll(".jq[data-jid]")].map(r => r.dataset.jid), k = L.indexOf(mvb.dataset.mover), d = +mvb.dataset.d;
       [L[k], L[k + d]] = [L[k + d], L[k]]; return ordena(L); }
     const cn = el.closest("[data-cancel]");
     if (cn) { if (!confirm(t("q.confirmcancel"))) return; try { await P.cancelar(cn.dataset.cancel); } catch (x) { alert(x.message); } return pollFila(); }
     if (el.closest("[data-run]")) {
+      if (bloqueado()) return;
       const L = [...sel].map(acha).filter(s => s && livre(s) && s.frames >= 3);
       if (enviando || !L.length || !confirm(t("sel.runconfirm", {n: L.length, list: L.map(s => s.titulo || s.name).join(", ")}))) return;
       return envia(t("sel.n", {n: L.length}), async () => {
