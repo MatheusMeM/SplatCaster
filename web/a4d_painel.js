@@ -16,84 +16,81 @@ const I = {
 };
 // modos de repetição: o botão alterna nesta ordem; L faz o mesmo
 const LOOP = [
-  ["Repetir", '<path d="M17 3l3 3-3 3"/><path d="M4 12V10a4 4 0 0 1 4-4h12"/><path d="M7 21l-3-3 3-3"/><path d="M20 12v2a4 4 0 0 1-4 4H4"/>'],
-  ["Vai e volta", '<path d="M4 9h15l-3-3"/><path d="M20 15H5l3 3"/>'],
-  ["Uma vez: para no último quadro", '<path d="M4 12h11"/><path d="M11 8l4 4-4 4"/><path d="M19 6v12"/>'],
+  [T("a4.loop"), '<path d="M17 3l3 3-3 3"/><path d="M4 12V10a4 4 0 0 1 4-4h12"/><path d="M7 21l-3-3 3-3"/><path d="M20 12v2a4 4 0 0 1-4 4H4"/>'],
+  [T("a4.pingpong"), '<path d="M4 9h15l-3-3"/><path d="M20 15H5l3 3"/>'],
+  [T("a4.once"), '<path d="M4 12h11"/><path d="M11 8l4 4-4 4"/><path d="M19 6v12"/>'],
 ];
-const VISTAS = [["front", "Frente"], ["back", "Trás"], ["left", "Esquerda"], ["right", "Direita"], ["top", "Topo"], ["bottom", "Base"], ["iso", "Isométrica"]];
+const VISTAS = ["front", "back", "left", "right", "top", "bottom", "iso"].map(v => [v, H("vw.v_" + v)]);
 const sw = bg => `<span class="sw" style="background:${bg}"></span>`;
 const camada = (id, marca, nome, txt) => `<label class="cam"><input type="checkbox" data-id="${id}">${marca}<span><b>${nome}</b><small>${txt}</small></span></label>`;
 const faixa = (id, nome, min, max, step, fmt) => `<label class="par"><span>${nome}</span><input type="range" data-id="${id}" min="${min}" max="${max}" step="${step}" data-fmt="${fmt}"><output></output></label>`;
-const FMT = { q: v => `${v} q`, d: v => (+v).toFixed(1).replace(".", ","), x: v => (+v).toFixed(1).replace(".", ",") + "×" };
+const FMT = { q: v => `${v} ${T("a4.fr")}`, d: v => F(+v, 1), x: v => F(+v, 1) + "×" };
 const n5 = n => String(n).padStart(5, "0");
 
 const COLUNA = `
 <section class="sec">
-  <header><span class="lbl">Foto do vídeo</span><label><span class="lbl" style="font-size:9px">mostrar</span><input type="checkbox" data-id="vpainel"></label></header>
+  <header><span class="lbl">${H("a4.videophoto")}</span><label><span class="lbl" style="font-size:9px">${H("a4.show")}</span><input type="checkbox" data-id="vpainel"></label></header>
   <div class="fotos" id="aFotos">
-    <figure title="Trilhas e setas partem deste quadro"><canvas id="aRef" width="9" height="16"></canvas><figcaption>Início do trecho<br>quadro <span id="aQref">—</span></figcaption></figure>
-    <figure class="ag"><canvas id="aAtual" width="9" height="16"></canvas><figcaption>Quadro atual<br>quadro <span id="aQat">—</span></figcaption></figure>
+    <figure title="${H("a4.refhint")}"><canvas id="aRef" width="9" height="16"></canvas><figcaption>${H("a4.start")}<br>${H("a4.frame")} <span id="aQref">—</span></figcaption></figure>
+    <figure class="ag"><canvas id="aAtual" width="9" height="16"></canvas><figcaption>${H("a4.now")}<br>${H("a4.frame")} <span id="aQat">—</span></figcaption></figure>
   </div>
 </section>
 <section class="sec">
-  <header><span class="lbl">Camadas</span><button id="aSoCena" title="Liga só a cena e o fundo; desliga trilhas, setas, pontos de referência e câmera">Só a cena</button></header>
+  <header><span class="lbl">${H("vw.layers")}</span><button id="aSoCena" title="${H("a4.onlyhint")}">${H("a4.only")}</button></header>
   <div class="lista">
-    ${camada("vmom", sw("linear-gradient(90deg,#e0507a,#f2b05e,#5fb7e8)"), "Cena do momento", "nuvem de pontos do quadro atual")}
-    ${camada("vfun", sw("var(--dim)"), "Fundo do trecho", "o que fica parado durante o trecho de 1 s")}
-    <label class="par dois" title="Pinta a estação com a saída do MoGe-3 calculada sobre a cena montada; onde o MoGe-3 não mede, fica o cinza da foto"><span>Cor da estação</span><select data-id="vcor"><option value="foto">Foto</option><option value="mn">MoGe-3: normais</option><option value="mb">MoGe-3: relevo ±5 cm</option></select></label>
-    ${camada("vtr", sw("linear-gradient(90deg,#3fd0c9,#8f6ee8)"), "Trilhas", "por onde cada ponto passou")}
-    ${camada("vse", ic('<path d="M4 16L18 8"/><path d="M13 7l5 1-2 5"/>'), "Setas", "para onde cada ponto vai agora")}
-    <div class="sub" id="aSub">${faixa("cauda", "Cauda", 4, 90, 1, "q")}${faixa("tlinha", "Espessura", 0.5, 6, 0.1, "d")}</div>
-    ${camada("vref", sw("repeating-linear-gradient(90deg,var(--fg) 0 2px,transparent 2px 5px)"), "Pontos de referência e fluxo", "pontos do início do trecho, levados pelo movimento")}
-    ${camada("vfrustum", sw("var(--pri)"), "Câmera do vídeo", "pirâmide verde com a foto do quadro")}
+    ${camada("vmom", sw("linear-gradient(90deg,#e0507a,#f2b05e,#5fb7e8)"), H("a4.l_mom"), H("a4.l_mom2"))}
+    ${camada("vfun", sw("var(--dim)"), H("a4.l_bg"), H("a4.l_bg2"))}
+    <label class="par dois" title="${H("a4.colorhint")}"><span>${H("a4.color")}</span><select data-id="vcor"><option value="foto">${H("vw.photo")}</option><option value="mn">${H("a4.normals")}</option><option value="mb">${H("a4.relief")}</option></select></label>
+    ${camada("vtr", sw("linear-gradient(90deg,#3fd0c9,#8f6ee8)"), H("a4.l_tr"), H("a4.l_tr2"))}
+    ${camada("vse", ic('<path d="M4 16L18 8"/><path d="M13 7l5 1-2 5"/>'), H("a4.l_ar"), H("a4.l_ar2"))}
+    <div class="sub" id="aSub">${faixa("cauda", H("a4.tail"), 4, 90, 1, "q")}${faixa("tlinha", H("a4.thick"), 0.5, 6, 0.1, "d")}</div>
+    ${camada("vref", sw("repeating-linear-gradient(90deg,var(--fg) 0 2px,transparent 2px 5px)"), H("a4.l_ref"), H("a4.l_ref2"))}
+    ${camada("vfrustum", sw("var(--pri)"), H("a4.l_cam"), H("a4.l_cam2"))}
   </div>
 </section>
 <section class="sec">
-  <header><span class="lbl">Aparência</span></header>
+  <header><span class="lbl">${H("a4.look")}</span></header>
   <div class="lista">
-    ${faixa("tponto", "Ponto", 0.3, 4, 0.05, "x")}
-    <div class="par dois"><span>Densidade</span><div class="seg" data-seg="v2x"><button data-v="0">1 ponto/px</button><button data-v="1">2 pontos/px</button></div></div>
-    <div class="par dois"><span>Fundo</span><div class="seg" data-seg="fundo"><button data-v="preto">Preto</button><button data-v="branco">Branco</button></div></div>
-    <p class="nota" data-para="v2x">Placa lenta: a densidade cai para 1 ponto/px sozinha.</p>
+    ${faixa("tponto", H("a4.point"), 0.3, 4, 0.05, "x")}
+    <div class="par dois"><span>${H("a4.density")}</span><div class="seg" data-seg="v2x"><button data-v="0">${H("a4.d1")}</button><button data-v="1">${H("a4.d2")}</button></div></div>
+    <div class="par dois"><span>${H("a4.back")}</span><div class="seg" data-seg="fundo"><button data-v="preto">${H("a4.black")}</button><button data-v="branco">${H("a4.white")}</button></div></div>
+    <p class="nota" data-para="v2x">${H("a4.slow")}</p>
   </div>
 </section>
 <section class="sec">
-  <header><span class="lbl">Câmera</span></header>
+  <header><span class="lbl">${H("a4.camera")}</span></header>
   <div class="lista">
-    <label><input type="checkbox" data-id="seguir"> seguir a câmera do vídeo</label>
-    <label><input type="checkbox" data-id="orbita"> órbita automática</label>
-    <label class="par dois"><span>Controles</span><select data-id="esquema"></select></label>
+    <label><input type="checkbox" data-id="seguir"> ${H("a4.follow")}</label>
+    <label><input type="checkbox" data-id="orbita"> ${H("a4.orbit")}</label>
+    <label class="par dois"><span>${H("vw.controls")}</span><select data-id="esquema"></select></label>
   </div>
 </section>
 <section class="sec">
-  <header><span class="lbl">Exportar</span></header>
+  <header><span class="lbl">${H("a4.export")}</span></header>
   <div class="lista">
-    <label class="par dois"><span>Formato</span><select data-id="res"></select></label>
-    <div class="btns"><button id="aGravar" title="Toca do quadro 1 ao fim e baixa um .webm"><i class="rec"></i><span>Gravar vídeo</span></button><button id="aPng" title="Baixa o quadro atual em PNG">PNG do quadro</button></div>
+    <label class="par dois"><span>${H("a4.format")}</span><select data-id="res"></select></label>
+    <div class="btns"><button id="aGravar" title="${H("a4.rechint")}"><i class="rec"></i><span>${H("vw.rec")}</span></button><button id="aPng" title="${H("a4.pnghint")}">${H("a4.png")}</button></div>
   </div>
 </section>
-<details><summary>atalhos e ajuda</summary><div class="ajuda">
-  <kbd>Espaço</kbd> toca e pausa · <kbd>←</kbd> <kbd>→</kbd> quadro a quadro com o foco fora do 3D, ou <kbd>,</kbd> <kbd>.</kbd> em qualquer lugar · <kbd>L</kbd> troca a repetição (repetir, vai e volta, uma vez).<br>
-  No 3D valem os atalhos do esquema de controles: no SOLIDWORKS, botão do meio arrastando gira · Ctrl + meio desloca · roda aproxima no cursor · <kbd>F</kbd> enquadra · <kbd>1</kbd>–<kbd>7</kbd> vistas · setas giram 15°. Toque: 1 dedo gira, 2 dedos deslocam e aproximam.
-</div></details>`;
+<details><summary>${H("vw.help")}</summary><div class="ajuda">${H("a4.help")}</div></details>`;
 
 const BARRA = `<div class="pl">
-  <button class="ic" id="aAnt" title="Quadro anterior · ← ou ," aria-label="quadro anterior">${ic(I.ant)}</button>
-  <button class="play" id="aPlay" title="Pausar · Espaço" aria-label="pausar">${ic(I.pausa, "f")}</button>
-  <button class="ic" id="aProx" title="Próximo quadro · → ou ." aria-label="próximo quadro">${ic(I.prox)}</button>
-  <span class="tc" id="aQd" title="quadro atual">00001</span>
-  <div class="scrub" id="aScrub" style="--p:0%"><div class="trilho"></div><div class="trecho"></div><div class="cab"></div><input type="range" id="aTempo" min="1" max="2" step="1" value="1" aria-label="quadro"></div>
+  <button class="ic" id="aAnt" title="${H("a4.prev")} · ← ," aria-label="${H("a4.prev")}">${ic(I.ant)}</button>
+  <button class="play" id="aPlay" title="${H("a4.pause")}" aria-label="${H("a4.pause")}">${ic(I.pausa, "f")}</button>
+  <button class="ic" id="aProx" title="${H("a4.next")} · → ." aria-label="${H("a4.next")}">${ic(I.prox)}</button>
+  <span class="tc" id="aQd" title="${H("a4.now")}">00001</span>
+  <div class="scrub" id="aScrub" style="--p:0%"><div class="trilho"></div><div class="trecho"></div><div class="cab"></div><input type="range" id="aTempo" min="1" max="2" step="1" value="1" aria-label="${H("a4.frame")}"></div>
   <span class="tc dim" id="aTot"></span>
-  <button class="ic on" id="aLoop" aria-label="repetir">${ic(LOOP[0][1])}</button>
-  <select class="vel" id="aVel" aria-label="quadros por segundo" title="Velocidade"></select>
+  <button class="ic on" id="aLoop" aria-label="${LOOP[0][0]}">${ic(LOOP[0][1])}</button>
+  <select class="vel" id="aVel" aria-label="${H("a4.speed")}" title="${H("a4.speed")}"></select>
 </div>`;
 
 const HUD = `
-<button class="a4d" id="aRefCam" title="Volta para o ponto de vista da câmera que filmou o quadro atual">${ic(I.cam)}<span>Câmera do vídeo</span></button>
-<button class="a4d" data-cam="fit" title="Enquadrar a cena inteira · F">${ic(I.fit)}<span>Enquadrar</span></button>
-<button class="a4d" data-cam="prev_view" title="Vista anterior · Ctrl+Shift+Z">${ic(I.prev)}<span>Anterior</span></button>
-<label class="a4d" title="Frente, trás, topo, lados e isométrica · 1 a 7">${ic(I.vistas)}<span>Vistas</span><select id="aVistas" aria-label="vistas"><option value="">Vistas</option>${VISTAS.map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select></label>
-<button class="a4d" data-cam="toggle_projection" id="aProj" title="Alterna perspectiva e ortográfica · P">${ic(I.proj)}<span>Perspectiva</span></button>`;
+<button class="a4d" id="aRefCam" title="${H("a4.camhint")}">${ic(I.cam)}<span>${H("a4.l_cam")}</span></button>
+<button class="a4d" data-cam="fit" title="${H("a4.fithint")} · F">${ic(I.fit)}<span>${H("a4.fit")}</span></button>
+<button class="a4d" data-cam="prev_view" title="${H("a4.backview")} · Ctrl+Shift+Z">${ic(I.prev)}<span>${H("a4.backview")}</span></button>
+<label class="a4d" title="${H("vw.views")} · 1–7">${ic(I.vistas)}<span>${H("vw.views")}</span><select id="aVistas" aria-label="${H("vw.views")}"><option value="">${H("vw.views")}</option>${VISTAS.map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select></label>
+<button class="a4d" data-cam="toggle_projection" id="aProj" title="${H("a4.persp")} / ${H("a4.ortho")} · P">${ic(I.proj)}<span>${H("a4.persp")}</span></button>`;
 
 export function monta(iframe) {
   const cmd = m => iframe.contentWindow?.postMessage({ a4d: "cmd", ...m }, "*");
@@ -110,7 +107,7 @@ export function monta(iframe) {
   function liga(m) {
     if (!$("a4d")) {
       $("panel").querySelector("#stats").insertAdjacentHTML("afterend", `<div id="a4d">${COLUNA}</div>`);
-      document.body.insertAdjacentHTML("beforeend", `<section id="transport" aria-label="reprodução">${BARRA}</section>`);
+      document.body.insertAdjacentHTML("beforeend", `<section id="transport" aria-label="${H("a4.playback")}">${BARRA}</section>`);
       $("vTag").insertAdjacentHTML("afterend", HUD);
       eventos();
     }
@@ -174,22 +171,22 @@ export function monta(iframe) {
     const novo = !S || S.M !== s.M || S.fps !== s.fps;
     S = s;
     if (novo) {
-      $("aTempo").max = s.M; $("aTot").textContent = n5(s.M); $("aTot").title = `${(s.M / s.fps).toFixed(2).replace(".", ",")} s`;
+      $("aTempo").max = s.M; $("aTot").textContent = n5(s.M); $("aTot").title = `${F(s.M / s.fps, 2)} s`;
       $("aScrub").style.setProperty("--n", (s.M / s.fps).toFixed(3));
-      $("aVel").innerHTML = [...new Set([10, 15, 24, s.fps, 30, 60].map(Number))].sort((a, b) => a - b).map(v => `<option value="${v}">${v} q/s${v === s.fps ? " · original" : ""}</option>`).join("");
+      $("aVel").innerHTML = [...new Set([10, 15, 24, s.fps, 30, 60].map(Number))].sort((a, b) => a - b).map(v => `<option value="${v}">${v} fps${v === s.fps ? " · original" : ""}</option>`).join("");
     }
     const q = Math.max(0, s.q);
     $("aQd").textContent = n5(q + 1);
-    $("aQd").title = `quadro ${q + 1} de ${s.M} · ${(q / s.fps).toFixed(2).replace(".", ",")} s · quadro ${s.quadro ?? "—"} do vídeo`;
+    $("aQd").title = T("a4.frameinfo", { a: q + 1, b: s.M, s: F(q / s.fps, 2), q: s.quadro ?? "—" });
     if (!arrastando) { $("aTempo").value = q + 1; posicao(q); }
     $("aPlay").innerHTML = ic(s.toc ? I.pausa : I.toca, "f");
-    $("aPlay").title = s.toc ? "Pausar · Espaço" : "Tocar · Espaço";
-    $("aPlay").setAttribute("aria-label", s.toc ? "pausar" : "tocar");
+    $("aPlay").title = T(s.toc ? "a4.pause" : "a4.play");
+    $("aPlay").setAttribute("aria-label", T(s.toc ? "a4.pause" : "a4.play"));
     const L = LOOP[s.modo] || LOOP[0];
-    $("aLoop").innerHTML = ic(L[1]); $("aLoop").title = L[0] + " · L troca o modo"; $("aLoop").setAttribute("aria-label", L[0]);
+    $("aLoop").innerHTML = ic(L[1]); $("aLoop").title = L[0] + " · L"; $("aLoop").setAttribute("aria-label", L[0]);
     $("aLoop").classList.toggle("on", s.modo < 2);
     if ($("aVel").value !== String(s.ctl.vel)) {
-      if (![...$("aVel").options].some(o => o.value === String(s.ctl.vel))) $("aVel").add(new Option(`${s.ctl.vel} q/s`, s.ctl.vel));
+      if (![...$("aVel").options].some(o => o.value === String(s.ctl.vel))) $("aVel").add(new Option(`${s.ctl.vel} fps`, s.ctl.vel));
       $("aVel").value = String(s.ctl.vel);
     }
     // controles da coluna: valor do player; o que esta versão do player não tem some
@@ -209,8 +206,8 @@ export function monta(iframe) {
     $("aSub").classList.toggle("off", !(s.ctl.vtr || s.ctl.vse));
     $("aFotos").classList.toggle("off", !s.ctl.vpainel);
     $("aGravar").classList.toggle("on", s.grav);
-    $("aGravar").querySelector("span").textContent = s.grav ? "Parar gravação" : "Gravar vídeo";
-    $("aProj").querySelector("span").textContent = s.proj === "ortho" ? "Ortográfica" : "Perspectiva";
+    $("aGravar").querySelector("span").textContent = T(s.grav ? "a4.stoprec" : "vw.rec");
+    $("aProj").querySelector("span").textContent = T(s.proj === "ortho" ? "a4.ortho" : "a4.persp");
   }
 
   function foto(m) {
