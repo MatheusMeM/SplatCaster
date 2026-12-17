@@ -73,7 +73,7 @@ def rodadas(d):
     """{preset que já rodou na cena: motivo da falha, ou "" se deu certo}"""
     out = {}
     for f in sorted(d.glob("runs/*/state.json")):
-        st = json.loads(f.read_text(encoding="utf8"))
+        st = R.ler_json(f, {})
         ruim = "fail" in (st.get("sfm_status"), st.get("train_status"))
         out[f.parent.name] = (st.get("sfm_error") or st.get("train_error") or "falhou") if ruim else ""
     return out
