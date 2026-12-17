@@ -6,6 +6,7 @@ import re
 import signal
 import subprocess
 import sys
+import threading
 import time
 
 WIN = os.name == "nt"
@@ -75,6 +76,14 @@ def solto(cmd, **kw):
         return subprocess.Popen(cmd, creationflags=f, **kw)
 
 
+def sai_com_o_pai():
+    """Encerra este processo quando quem o abriu fecha a entrada padrão (saiu ou caiu)."""
+    pai = os.fdopen(os.dup(0), "rb")  # cópia não herdável; os filhos recebem a entrada vazia:
+    with open(os.devnull, "rb") as nulo:  # no Windows, um Python que herda uma entrada em leitura congela ao iniciar
+        os.dup2(nulo.fileno(), 0)
+    threading.Thread(target=lambda: (pai.read(), os._exit(0)), daemon=True).start()
+
+
 def encerra(pid):
     """Encerra o processo aberto por solto() e os filhos dele."""
     if WIN:
@@ -120,6 +129,18 @@ def mostra(p):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["filho"]:  # faz o papel do servidor aberto pelo app
+        sai_com_o_pai()
+        time.sleep(.5)
+        print(subprocess.run([sys.executable, "-c", "print('ok')"], stdout=subprocess.PIPE, text=True).stdout.strip(), flush=True)
+        time.sleep(60)
+    p = subprocess.Popen([sys.executable, __file__, "filho"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    guarda = threading.Timer(15, p.kill)
+    guarda.start()
+    assert p.stdout.readline().strip() == "ok", "o filho do servidor congelou"
+    p.stdin.close()
+    assert p.wait(5) == 0, "o servidor não saiu com o pai"
+    guarda.cancel()
     L = le_ps("  501     1 Tue Dec  5 09:03:07 2026     /Applications/Splat Caster.app/Contents/Resources/python/bin/python3.12 -EP splat_runner.py colmap --grupo projetos x\n"
               "  502   501 Tue Dec 15 19:03:07 2026     /Users/a/SplatCaster/data/plugins/colmap/env/bin/colmap mapper --x\n"
               "  503     1 Tue Dec 15 19:03:07 2026     /usr/libexec/pythonesque\n")

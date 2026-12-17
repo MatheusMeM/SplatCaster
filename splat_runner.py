@@ -8,8 +8,8 @@ import json, os, re, shutil, subprocess, sys, threading, time, html
 from pathlib import Path
 
 # Caminhos por máquina: splatcaster.json ao lado deste arquivo (fora do git), ou a env SPLATCASTER_CONFIG, sobrescreve as chaves que tiver.
-# Sem o arquivo, tudo fica em ~/SplatCaster e os programas são procurados no PATH.
-_BASE = Path.home() / "SplatCaster"
+# Sem o arquivo, tudo fica em ~/SplatCaster (ou na env SPLATCASTER_BASE) e os programas são procurados no PATH.
+_BASE = Path(os.environ.get("SPLATCASTER_BASE") or Path.home() / "SplatCaster")
 CFG = dict(root=str(_BASE / "data"), colmap="colmap", lfs="LichtFeld-Studio",
            repos=str(_BASE / "repos"), splat_repair=str(_BASE / "repos" / "splat-repair" / "app"),
            relatorio=str(_BASE / "relatorios"),

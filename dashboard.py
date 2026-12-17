@@ -1763,7 +1763,7 @@ if __name__ == "__main__":
     if not (trava := R.SO.trava(R.ROOT / "dashboard.lock")):  # dois servidores na mesma pasta rodariam a mesma fila em dobro
         sys.exit("outro SplatCaster já usa " + str(R.ROOT))
     if os.environ.get("SPLATCASTER_PAI"):  # aberto pelo app: a entrada fecha quando ele sai ou cai, e o servidor sai junto (os jobs seguem)
-        threading.Thread(target=lambda: (sys.stdin.buffer.read(), os._exit(0)), daemon=True).start()
+        R.SO.sai_com_o_pai()
     (R.ROOT / "dashboard.pid").write_text(str(os.getpid()))  # a bandeja encerra o servidor por este PID
     print(f"dashboard em http://127.0.0.1:{PORT}", flush=True)
     threading.Thread(target=fila_loop, daemon=True).start()

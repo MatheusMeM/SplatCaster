@@ -20,7 +20,7 @@ const livre = p => new Promise(ok => { const s = net.createServer().once("error"
 async function sobe() {
   fs.mkdirSync(BASE, { recursive: true });
   const porta = await livre(8775) || await livre(0);  // fixa quando dá: as preferências da tela são guardadas por endereço
-  const env = { ...process.env, SPLATCASTER_PORT: porta, SPLATCASTER_CONFIG: CONFIG, SPLATCASTER_PAI: "1", PYTHONDONTWRITEBYTECODE: "1" };
+  const env = { ...process.env, SPLATCASTER_PORT: porta, SPLATCASTER_CONFIG: CONFIG, SPLATCASTER_BASE: BASE, SPLATCASTER_PAI: "1", PYTHONDONTWRITEBYTECODE: "1" };
   if (REC) Object.assign(env, { PYTHONNOUSERSITE: "1", SPLATCASTER_MICROMAMBA: path.join(REC, WIN ? "micromamba.exe" : "micromamba") });
   if (REC) for (const k of ["PYTHONPATH", "PYTHONHOME"]) delete env[k];
   const log = fs.openSync(LOG, "w");
