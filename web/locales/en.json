@@ -249,6 +249,8 @@
  "pj.latest_pill": "latest",
  "pj.opens": "Opens with",
  "pj.opens_last": "Last edited",
+ "pj.ctx_pin": "Open this one by default",
+ "pj.ctx_unpin": "Open the last edited again",
  "type.splat": "3D splat",
  "type.a4d": "4D video",
  "pj.hint": "Click a training to open it in the viewer. Each training's type picks the viewer.",
