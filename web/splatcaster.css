@@ -343,7 +343,7 @@ body.arrastando .main{outline:2px dashed var(--pri);outline-offset:-8px}
 .pj .et .v{font:600 16px var(--mono);margin:5px 0 0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pj .et .d{color:var(--body);font-size:12px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pj .hero{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:14px;padding:0;margin:0;border:0;align-items:stretch}  /* fi.css também tem .hero */
-.pj .vis{position:relative;border:1px solid var(--l18);border-radius:14px;overflow:hidden;background:#000;min-height:540px;display:flex;flex-direction:column}
+.pj .vis{position:relative;border:1px solid var(--l18);border-radius:14px;overflow:hidden;background:#000;min-height:max(540px,calc(100dvh - 310px));display:flex;flex-direction:column}
 .pj .vis iframe{flex:1;min-height:0;width:100%;border:0;background:#000;display:block}
 .pj .vis.cheia{position:fixed;inset:0;z-index:60;border-radius:0;border:0;min-height:0}
 .pj .vtl{display:flex;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--l10);background:var(--s1);min-width:0}
@@ -403,7 +403,7 @@ body.arrastando .main{outline:2px dashed var(--pri);outline-offset:-8px}
  .pj .etapas{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
  .pj .et{padding:8px 12px} .pj .et .v{font-size:14px}
  .pj .hero{grid-template-columns:minmax(0,1fr)}
- .pj .vis{min-height:0} .pj .vis iframe{height:360px;flex:none} .pj .vis.cheia iframe{height:auto;flex:1}
+ .pj .vis{min-height:0} .pj .vis iframe{height:max(360px,55dvh);flex:none} .pj .vis.cheia iframe{height:auto;flex:1}
  .pj .vzv{padding:26px 14px}
  .escolha{grid-template-columns:minmax(0,1fr)}
  .pj .lista{max-height:320px}
