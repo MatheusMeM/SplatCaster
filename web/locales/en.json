@@ -439,5 +439,7 @@
  "su.open": "Open the Engines page now?",
  "su.banner": "Queue and training are blocked. Missing: {l}.",
  "su.fix": "Solve",
- "pl.disk": " (uses {d} on disk)"
+ "pl.disk": " (uses {d} on disk)",
+ "pl.cancel": "Cancel",
+ "pl.cancelling": "cancelling…"
 }

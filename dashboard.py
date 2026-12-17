@@ -1669,6 +1669,8 @@ class H(SimpleHTTPRequestHandler):
             if u.path == "/api/motores/usar":  # a pessoa escolheu na tela um programa que já existe
                 d = json.loads(body or b"{}")
                 return self.send_json(motores.usar(str(d.get("id")), str(d.get("caminho") or "")))
+            if u.path == "/api/plugins/cancelar":  # para o download e apaga o que ficou pela metade
+                return self.send_json(M.cancelar(q["id"]))
             if u.path == "/api/plugins/instalar":  # o usuário viu licença e tamanho e confirmou na tela
                 return self.send_json({k: v for k, v in M.instalar(q["id"], q.get("ok") == "1").items() if k != "thread"})
             if u.path == "/api/pipeline":

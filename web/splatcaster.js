@@ -263,7 +263,8 @@
   }
   function botaoPlugin(m) {
     if (m.status === "instalado") return `<span class="pill ok">${t("pl.installed")}</span>`;
-    if (m.status === "instalando") return `<span class="pill ex"><span class="dot r"></span>${t("pl.installing")}</span>`;
+    if (m.status === "instalando") return `<span class="pill ex"><span class="dot r"></span>${t("pl.installing")}</span><button class="b sm" data-cancinst="${esc(m.id)}">${t("pl.cancel")}</button>`;
+    if (m.status === "cancelando") return `<span class="pill ex">${t("pl.cancelling")}</span>`;
     if (m.status.startsWith("erro")) return `<button class="b sm" data-inst="${esc(m.id)}" title="${esc(m.status)}">${t("pl.retry")}</button>`;
     if (m.maquina) return `<span class="pill no" title="${esc(t("pl.machinehint"))}">${t("m.noscript")}</span>`;
     if (m.nativo && !m.instalavel) return `<span class="pill no">${t("m.notbuilt")}</span>`;
@@ -307,7 +308,7 @@
     if (MT.cat.erro || MO.erro) return `<div class="vazio">${esc(MT.cat.erro || MO.erro)} <button class="b sm" data-mretry>${t("pl.reload")}</button></div>`;
     const f = MO.faltando, tudoAqui = f.length && f.every(k => achadosOk(k).length), busca = MO.busca.estado === "procurando";
     return `<div class="setup"><h1>${t(f.length ? "su.title" : "su.ready")}</h1><p>${t(f.length ? "su.txt" : "su.readytxt", {p: MO.pasta})}</p>
-      <div class="kv">${f.length ? `${tudoAqui ? `<button class="b p" data-usatudo>${t("su.useall")}</button>` : ""}<button class="b" data-procura ${busca ? "disabled" : ""}>${t(busca ? "su.searching" : "su.again")}</button><a class="b g" href="#projects">${t("su.later")}</a>` : `<button class="b p" data-novo>${t("new_project")}</button>`}</div>
+      <div class="kv">${f.length ? `${tudoAqui ? `<button class="b p" data-usatudo>${t("su.useall")}</button>` : ""}<button class="b" data-procura ${busca ? "disabled" : ""}>${t(busca ? "su.searching" : "su.again")}</button><button class="b g" data-depois>${t("su.later")}</button>` : `<button class="b p" data-novo>${t("new_project")}</button>`}</div>
       ${["colmap", "ffmpeg", "treino"].map(cardMotor).join("")}</div>`;
   }
   async function usaMotor(id, caminho) {
@@ -934,6 +935,11 @@
     const us = el.closest("[data-usar]"); if (us) return usaMotor(us.dataset.usar, us.dataset.cam);
     if (el.closest("[data-usatudo]")) { for (const k of MO.faltando) { const a = achadosOk(k)[0]; if (a) await usaMotor(a.id, a.caminho); } return; }
     if (el.closest("[data-procura]")) return carregaMotores(true);
+    const ci = el.closest("[data-cancinst]");
+    if (ci) { ci.disabled = true; try { await P.api(`/api/plugins/cancelar?id=${encodeURIComponent(ci.dataset.cancinst)}`); } catch (x) { alert(x.message); } await carregaMetodos(); return rota() === "setup" ? carregaMotores() : undefined; }
+    if (el.closest("[data-depois]")) {  // "not now" also stops any download in progress
+      for (const m of MT.cat?.plugins || []) if (m.status === "instalando") try { await P.api(`/api/plugins/cancelar?id=${encodeURIComponent(m.id)}`); } catch (x) {}
+      MT.cat = null; location.hash = "projects"; return; }
     const apt = el.closest("[data-aponta]");
     if (apt) { const k = apt.dataset.aponta, c = window.splatcaster ? await window.splatcaster.escolhe(nomeMotor(k)) : prompt(t("su.path", {m: nomeMotor(k)}));  // the browser has no file path: only the app has the picker
       return c ? usaMotor(k, c) : undefined; }

@@ -439,5 +439,7 @@
  "su.open": "Abrir a página Motores agora?",
  "su.banner": "Fila e treino bloqueados. Falta: {l}.",
  "su.fix": "Resolver",
- "pl.disk": " (ocupa {d} no disco)"
+ "pl.disk": " (ocupa {d} no disco)",
+ "pl.cancel": "Cancelar",
+ "pl.cancelling": "cancelando…"
 }

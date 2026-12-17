@@ -24,6 +24,8 @@ TIPOS = ("fotos", "poses", "splat", "splat4d")
 RX_ID = re.compile(r"^[a-z0-9_]{1,40}$")
 PARAM = {"int": int, "float": (int, float), "bool": bool, "enum": str, "texto": str, "lista": list, "dict": dict}
 _instalando = {}  # id -> "instalando" | "erro: ..."
+_trava = threading.Lock()
+_proc = {}  # id -> processo do passo de instalação que roda agora
 
 
 def valida_manifesto(m):
@@ -253,7 +255,9 @@ def _instala(m):
     log = d / "install.log"
     try:
         for k, passo in enumerate(m["instalar"], 1):
-            rc = R.run(argv(passo, base_sub(m)), log, timeout=3 * 3600, cwd=d)
+            rc = _passo(m["id"], argv(passo, base_sub(m)), log, d)
+            if _instalando.get(m["id"]) == "cancelando":
+                return
             if rc:
                 raise RuntimeError(f"passo {k} saiu com código {rc}; veja {log}")
         if m.get("nativo") == "colmap" and "colmap" in motores.faltando():  # o caminho antigo do splatcaster.json não existe mais
@@ -263,7 +267,48 @@ def _instala(m):
         (d / "instalado.json").write_text(json.dumps(dict(id=m["id"], quando=time.strftime("%Y-%m-%d %H:%M"))), encoding="utf8")
         _instalando.pop(m["id"], None)
     except Exception as e:
-        _instalando[m["id"]] = f"erro: {e}"
+        if _instalando.get(m["id"]) != "cancelando":
+            _instalando[m["id"]] = f"erro: {e}"
+
+
+def _passo(pid, cmd, log, d):
+    """Como R.run, mas guarda o processo (grupo próprio) para cancelar() encerrar a árvore inteira: micromamba, downloads."""
+    with open(log, "a", encoding="utf8", errors="replace") as f:
+        f.write(f"\n$ {' '.join(cmd)}\n")
+        f.flush()
+        kw = dict(start_new_session=True) if not R.SO.WIN else dict(creationflags=R.NW | subprocess.CREATE_NEW_PROCESS_GROUP)
+        with _trava:
+            if _instalando.get(pid) == "cancelando":
+                return -1
+            p = _proc[pid] = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT, cwd=d, **kw)
+        try:
+            return p.wait(timeout=3 * 3600)
+        except subprocess.TimeoutExpired:
+            R.SO.encerra(p.pid)
+            return p.wait()
+        finally:
+            _proc.pop(pid, None)
+
+
+def cancelar(pid, esperar=60):
+    """Para a instalação em andamento e apaga a pasta do plugin: nada fica pela metade. Sem instalação rodando, não faz nada."""
+    with _trava:
+        if _instalando.get(pid) != "instalando":
+            return dict(ok=True, status=_instalando.get(pid) or "parado")
+        _instalando[pid] = "cancelando"
+        p = _proc.get(pid)
+    if p:
+        R.SO.encerra(p.pid)
+    fim = time.time() + esperar
+    while _proc.get(pid) and time.time() < fim:  # o passo devolve o processo ao terminar
+        time.sleep(.1)
+    while True:  # no Windows o arquivo do processo morto fica preso por um instante
+        shutil.rmtree(pasta(pid), ignore_errors=True)
+        if not pasta(pid).exists() or time.time() > fim:
+            break
+        time.sleep(.5)
+    _instalando.pop(pid, None)
+    return dict(ok=not pasta(pid).exists(), status="cancelado")
 
 
 # ---------------------------------------------------------------- execução de um pipeline (chamada pelo runner)
