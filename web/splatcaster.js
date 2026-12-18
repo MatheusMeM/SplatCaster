@@ -258,7 +258,7 @@
     const hist = `<div class="card"><span class="lbl">${t("q.history")}</span>${H.map(h => h[1]).join("") || `<div class="sub" style="margin-top:10px">${t("q.nohistory")}</div>`}</div>`;
     // training that another window started: the queue waits for the GPU
     const fora = (A?.procs || []).filter(p => !R.some(i => i.pid === p.pid));
-    const foraH = fora.length ? `<div class="card"><span class="lbl">${t("q.outside")}</span><div class="sub" style="margin-top:8px;font-size:13px">${t("q.outsidetxt")}</div>${fora.map(p => `<div class="hq"><span class="dot r"></span><div class="nm"><b>${esc(p.nome)}</b><small>PID ${p.pid} · ${rel(Date.parse(p.desde) / 1000)}</small><small class="cmd">${esc(p.cmd)}</small></div></div>`).join("")}</div>` : "";
+    const foraH = fora.length ? `<div class="card"><span class="lbl">${t("q.outside")}</span><div class="sub" style="margin-top:8px;font-size:13px">${t("q.outsidetxt")}</div>${fora.map(p => `<div class="hq"><span class="dot r"></span><div class="nm"><b>${esc(p.nome)}</b><small>PID ${p.pid} · ${rel(Date.parse(p.desde) / 1000)}</small><small class="cmd">${esc(p.cmd)}</small></div><button class="b sm g err" data-encerra="${p.pid}" data-nome="${esc(p.nome)}">${t("q.stop")}</button></div>`).join("")}</div>` : "";
     const g = C.ajustes || {};
     const regras = `<div class="card rgs"><div class="kv"><span class="lbl">${t("q.rules")}</span><a class="lnk" href="#settings?s=rules">${t("q.editrules")}</a></div><dl>
       ${[["rule.gpu", g.gpu_um === false ? "rule.two" : "rule.one"], ["rule.sift", g.sift_gpu ? "rule.ongpu" : "rule.oncpu"], ["rule.order", "rule.always"]].map(([a, b]) => `<div><dt>${t(a)}</dt><dd>${t(b)}</dd></div>`).join("")}</dl></div>`;
@@ -1209,6 +1209,8 @@
     const mvb = el.closest("[data-mover]");
     if (mvb) { const L = [...document.querySelectorAll(".jq[data-jid]")].map(r => r.dataset.jid), k = L.indexOf(mvb.dataset.mover), d = +mvb.dataset.d;
       [L[k], L[k + d]] = [L[k + d], L[k]]; return ordena(L); }
+    const en = el.closest("[data-encerra]");
+    if (en) { if (!confirm(t("q.confirmstop", {name: en.dataset.nome, pid: en.dataset.encerra}))) return; try { await P.api("/api/proc/encerrar?pid=" + en.dataset.encerra, ""); } catch (x) { alert(x.message); } await pollAgora(); return pollFila(); }
     const cn = el.closest("[data-cancel]");
     if (cn) { if (!confirm(t("q.confirmcancel"))) return; try { await P.cancelar(cn.dataset.cancel); } catch (x) { alert(x.message); } return rota() === "methods" ? carregaMet() : pollFila(); }
     if (el.closest("[data-scancel]")) {

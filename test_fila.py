@@ -180,6 +180,13 @@ try:
     D.fila_pausar(False)
     assert not D.pausa_arq().exists()
 
+    # encerrar pela tela: só o que a lista de processos mostra, e a árvore inteira
+    agora, encerra, mortos = D.plano.agora, R.SO.encerra, []
+    D.plano.agora, R.SO.encerra = (lambda: dict(procs=[dict(pid=4242, nome="LichtFeld-Studio.exe")], gpu=None)), mortos.append
+    assert "não está mais" in erro(D.encerrar_proc, 4) and not mortos  # PID fora da lista (o Explorer, por exemplo) não morre
+    assert D.encerrar_proc(4242) == dict(ok=True) and mortos == [4242]
+    D.plano.agora, R.SO.encerra = agora, encerra
+
     # ajustes da tela Settings
     F = R.AJUSTES
     assert not R.ajustes_arq().exists() and R.ajustes() == F and F["gpu_um"] and not F["sift_gpu"]  # sem arquivo = fábrica

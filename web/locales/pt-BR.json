@@ -541,7 +541,7 @@
  "q.w_busy": "esperando o projeto liberar",
  "q.saved": "splat gravado · {v} · {mb} MB",
  "q.outside": "Rodando fora da fila",
- "q.outsidetxt": "Outra janela começou estes. Um treino da fila espera a GPU liberar.",
+ "q.outsidetxt": "Outra janela iniciou estes processos. O treino da fila espera a GPU ficar livre. Você pode encerrar um processo aqui.",
  "m.queuetests": "Enfileirar testes",
  "m.script": "script",
  "m.downloading": "baixando",
@@ -746,5 +746,7 @@
  "aj.vw_fundo_h": "Cor atrás do splat.",
  "aj.bg_black": "Preto",
  "aj.bg_gray": "Cinza",
- "aj.bg_white": "Branco"
+ "aj.bg_white": "Branco",
+ "q.stop": "Encerrar",
+ "q.confirmstop": "Encerrar {name} (PID {pid}) e os processos que ele abriu? O trabalho deste processo se perde."
 }

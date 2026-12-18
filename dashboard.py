@@ -1122,6 +1122,16 @@ def cancelar(jid):
     return dict(ok=True)
 
 
+def encerrar_proc(pid):
+    """Encerra um processo de treino que a tela mostra (e os filhos dele). Só PID dessa lista, lida agora: nunca um processo qualquer do PC."""
+    plano._ag[0] = 0
+    if not any(p["pid"] == pid for p in plano.agora()["procs"]):
+        raise RuntimeError("esse processo não está mais rodando")
+    R.SO.encerra(pid)
+    plano._ag[0] = _proc_cache[0] = 0  # a próxima leitura já não mostra o processo
+    return dict(ok=True)
+
+
 # ---------------------------------------------------------------- controle: o que roda agora, o que vem, quando acaba
 RX_PROG = re.compile(r"(?:Processed file|Processing image) \[(\d+)/(\d+)\]")
 RX_RUNNER = re.compile(r"splat_runner\.py\s+(\w+)(?:\s+--grupo\s+(\w+))?")
@@ -1793,6 +1803,8 @@ class H(SimpleHTTPRequestHandler):
                 return self.send_json(ajustes_gravar(json.loads(body or b"{}")))
             if u.path == "/api/fila/pausa":
                 return self.send_json(fila_pausar(q.get("on") == "1"))
+            if u.path == "/api/proc/encerrar":
+                return self.send_json(encerrar_proc(int(q["pid"])))
             if u.path == "/api/fila/cancelar":
                 return self.send_json(cancelar(q["id"]))
             if u.path == "/api/splat_repair":  # abre o splat do visualizador no Splat Repair

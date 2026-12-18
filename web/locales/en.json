@@ -541,7 +541,7 @@
  "q.w_busy": "waiting for this project to be free",
  "q.saved": "splat saved · {v} · {mb} MB",
  "q.outside": "Running outside the queue",
- "q.outsidetxt": "Another window started these. A training of the queue waits until the GPU is free.",
+ "q.outsidetxt": "Another window started these. A training of the queue waits until the GPU is free. You can stop a process here.",
  "m.queuetests": "Queue tests",
  "m.script": "script",
  "m.downloading": "downloading",
@@ -746,5 +746,7 @@
  "aj.vw_fundo_h": "Color behind the splat.",
  "aj.bg_black": "Black",
  "aj.bg_gray": "Gray",
- "aj.bg_white": "White"
+ "aj.bg_white": "White",
+ "q.stop": "Stop",
+ "q.confirmstop": "Stop {name} (PID {pid}) and the processes that it started? The work of this process is lost."
 }
