@@ -123,8 +123,10 @@ def preset(nome):
 
 
 def padrao():
-    """Preset marcado como padrão no painel ("tornar padrão"): vale para o COLMAP/LichtFeld normal das cenas."""
-    return next((p for p in presets() if p.get("padrao")), None)
+    """Preset marcado como padrão no painel ("tornar padrão"): vale para o COLMAP/LichtFeld normal das cenas.
+    Sem marca, vale o "baseline", que é o que a tela mostra como padrão: editar o baseline tem de mudar o treino."""
+    L = presets()
+    return next((p for p in L if p.get("padrao")), None) or next((p for p in L if p["nome"] == "baseline"), None)
 
 
 def flags(d):

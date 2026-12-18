@@ -34,6 +34,20 @@ R.save_state(sc, train_status="ok")
 D.concluir(j)
 assert j["status"] == "ok" and j["psnr"] == 30.0, j
 
+# receita padrão: sem preset marcado vale o baseline, como a tela mostra (18/12: editar o baseline não mudava o treino)
+base, outro = dict(nome="baseline", lfs=dict(iters=1234, flags=["--sh-degree", "2"])), dict(nome="x", lfs=dict(iters=99))
+R.PRESETS.parent.mkdir(parents=True, exist_ok=True)
+D.salvar_presets([outro, base])
+cmds, vigia = [], R.run_vigiado
+R.LFS, R.run_vigiado = Path(sys.executable), lambda cmd, *a, **k: cmds.append(list(map(str, cmd))) or 1
+R.save_state(sc, sfm_status="ok", train_status=None)
+(TMP / "c" / "train.log").touch()
+R.train(sc)
+assert cmds[0][cmds[0].index("-i") + 1] == "1234" and cmds[0][-2:] == ["--sh-degree", "2"], cmds
+D.salvar_presets([outro | dict(padrao=True), base])
+assert R.padrao()["nome"] == "x"
+R.run_vigiado = vigia
+
 # vigia: processo mudo é encerrado; processo que escreve devagar termina; o limite total continua
 log = TMP / "t.log"
 t = time.time()
