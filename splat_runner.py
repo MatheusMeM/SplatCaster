@@ -229,8 +229,10 @@ def probe_duration(path):
 # Valor de fábrica = o comportamento sem o arquivo. O servidor e o runner (outro processo) leem o arquivo na hora de usar.
 AJUSTES = dict(gpu_um=True, sift_gpu=False,  # regras da fila
                threads=0, vram_mb=int(CFG.get("vram_job_mb") or 6000), vram_espera=False, max_px=1600, cache_ram=True,  # threads 0 = todas
-               vw_controle="solidworks", vw_fov=55, vw_res=100, vw_fundo="black")  # visualizador
-AJUSTES_FAIXA = dict(threads=(0, 256), vram_mb=(0, 200000), max_px=(640, 8192), vw_fov=(20, 100), vw_res=(25, 100))
+               vw_controle="solidworks", vw_fov=55, vw_res=100, vw_fundo="black",  # visualizador
+               it_teste=5000, it_final=10000)  # atalhos de iterações do painel de treino
+AJUSTES_FAIXA = dict(threads=(0, 256), vram_mb=(0, 200000), max_px=(640, 8192), vw_fov=(20, 100), vw_res=(25, 100),
+                     it_teste=(100, 200000), it_final=(100, 200000))
 AJUSTES_LISTA = dict(vw_fundo=("black", "gray", "white"))
 ajustes_arq = lambda: ROOT / "ajustes.json"  # noqa: E731
 
