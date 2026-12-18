@@ -900,7 +900,7 @@
       + falhas.map(([k, e]) => `<div class="pjt"><b>${esc(k)}</b><span class="db"><span class="dot w"></span> ${t("pj.failed")}</span><small title="${esc(e)}">${esc(e)}</small></div>`).join("");
     const hero = $("pjTr")?.parentElement, foco = hero?.querySelector("[data-tp]")?.contains(document.activeElement) && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
     hero?.classList.toggle("tpon", TP.on && p);
-    if (TP.on && p) { if (force || !foco) set("pjTr", painelTP(s)); }  // a poll does not rewrite the panel while the user types in it
+    if (TP.on && p) { if (force || !foco) { const y = document.querySelector(".tpb")?.scrollTop; set("pjTr", painelTP(s)); const b = document.querySelector(".tpb"); if (b && y) b.scrollTop = y; } }  // a poll does not rewrite the panel while the user types in it
     else set("pjTr", `<div class="cab"><span class="lbl">${t("pj.list", {n})}</span>${p ? `<button class="b sm" data-treino>${ic("mais")}${t("pj.new")}</button>` : ""}</div>
       ${n > 1 ? `<label class="abre"><span class="lbl">${t("pj.opens")}</span><select class="ord" data-abre><option value="">${t("pj.opens_last")}</option>${vs.map(x => `<option value="${esc(x.id)}"${x.id === s.fixo ? " selected" : ""}>${esc(x.id)}</option>`).join("")}</select></label>` : ""}
       ${linhas && !n ? `<div class="lista">${linhas}</div>` : ""}${n ? `<div class="lista">${linhas}${vs.map(x => `<a class="pjt ${x === v ? "on" : ""}" href="${esc(pjHref(s, x.id))}" data-vid="${esc(x.id)}"><b title="${esc(x.id)}">${esc(x.id)}</b><span class="db ${dB(x) != null && dB(x) === melhor ? "melhor" : ""}">${dB(x) != null ? fmt(dB(x), 2) + " dB" : "—"}</span>${x.gerador ? `<small title="${esc(x.gerador)}">${esc(x.gerador)}</small>` : ""}
@@ -956,10 +956,10 @@
       return (m?.params || []).filter(p => !!p.avancado === av).map(p => campoParam(i, p, V[p.id]).replace('type="checkbox"', 'type="checkbox" class="swi"')).join(""); };
     const metodo = (i, ops) => { const x = E.etapas[i], m = plg(x.plugin), nAv = (m?.params || []).filter(p => p.avancado).length;
       return `<label class="tpl"><span>${t("pl.method")}</span><select class="inp" data-np="${i}">${ops.map(o => opt(o, o.id === x.plugin)).join("")}${m ? "" : `<option selected>${esc(x.plugin)}</option>`}</select></label>
+        ${i === k && itPar(m) ? `<div class="tpit" role="radiogroup" aria-label="${esc(t("tp.iterations"))}">${["test", "final"].map(q => `<div class="tpm ${valores(m, x).iters === IT[q] ? "on" : ""}"><button type="button" role="radio" aria-checked="${valores(m, x).iters === IT[q]}" data-tpmodo="${q}"><i></i>${t("tp." + q)}</button><label><input class="inp" type="number" min="100" max="200000" step="100" value="${IT[q]}" data-tpit="${q}" name="tpit_${q}" aria-label="${esc(t("tp." + q) + ": " + t("tp.iterations"))}"><span>${t("tp.iterations")}</span></label></div>`).join("")}</div>` : ""}
         ${m && Object.keys(m.presets || {}).length ? `<label class="tpl"><span>${t("pl.preset")}</span><select class="inp" data-npr="${i}"><option value="">${t("pl.defaults")}</option>${Object.keys(m.presets).map(o => `<option${o === x.preset ? " selected" : ""}>${esc(o)}</option>`).join("")}</select></label>` : ""}
         ${m?.descricao ? `<p class="tpd">${esc(rot(m, "pld.", m.descricao))}</p>` : ""}
         ${m && m.status !== "instalado" ? `<div class="kv tpi">${botaoPlugin(m)}<small class="sub">${esc(m.licenca)}</small></div>` : ""}
-        ${i === k && itPar(m) ? `<div class="tpit" role="radiogroup" aria-label="${esc(t("tp.iterations"))}">${["test", "final"].map(q => `<div class="tpm ${valores(m, x).iters === IT[q] ? "on" : ""}"><button type="button" role="radio" aria-checked="${valores(m, x).iters === IT[q]}" data-tpmodo="${q}"><i></i>${t("tp." + q)}</button><label><input class="inp" type="number" min="100" max="200000" step="100" value="${IT[q]}" data-tpit="${q}" name="tpit_${q}" aria-label="${esc(t("tp." + q) + ": " + t("tp.iterations"))}"><span>${t("tp.iterations")}</span></label></div>`).join("")}</div>` : ""}
         ${m && !(m.params || []).length ? `<p class="tpd">${t("tp.noopts")}</p>` : `<div class="tpp">${pars(i, false)}</div>`}
         ${i === k && m?.nativo === "lichtfeld" ? `<p class="tpd">${t("tp.photow", {n: AJ?.valores?.max_px ?? 1600})} <a href="#settings?s=memory">${t("nav.settings")}</a></p>` : ""}
         ${nAv ? `<button type="button" class="tpa" data-tpadv aria-expanded="${TP.adv}"><span>${ic("desce")}${t("tp.adv")}</span><small>${t("tp.nopt", {n: nAv})}</small></button>${TP.adv ? `<div class="tpp">${pars(i, true)}</div>` : ""}` : ""}`; };
@@ -990,9 +990,7 @@
   }
   function pintaTP() {  // redraws the project parts and puts the keyboard focus back on the same control
     const a = document.activeElement, sel = a?.closest?.("[data-tp]") && (a.name ? `[data-tp] [name="${CSS.escape(a.name)}"]${a.type === "radio" ? `[value="${a.value}"]` : ""}` : Object.entries(a.dataset).map(([q, v]) => `[data-${q.replace(/[A-Z]/g, c => "-" + c.toLowerCase())}="${CSS.escape(v)}"]`).join("") && "[data-tp] " + a.tagName + Object.entries(a.dataset).map(([q, v]) => `[data-${q.replace(/[A-Z]/g, c => "-" + c.toLowerCase())}="${CSS.escape(v)}"]`).join(""));
-    const y = document.querySelector(".tpb")?.scrollTop;
     pjParciais(true);
-    const b = document.querySelector(".tpb"); if (b && y) b.scrollTop = y;
     if (sel) document.querySelector(sel)?.focus({preventScroll: true});
   }
   async function salvaTP() {
