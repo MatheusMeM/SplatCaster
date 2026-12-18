@@ -907,7 +907,26 @@ def iniciar(j):
     j.update(status="rodando", pid=p.pid, inicio=time.time(), espera=None)
 
 
+def caiu_antes(j):
+    """Última linha do fila.log se o runner morreu sem gravar o state.json: o que está lá é de uma rodada anterior."""
+    d = R.sdir(rodada_de(j))
+    try:
+        if (d / "state.json").stat().st_mtime >= j["inicio"]:
+            return None
+    except (OSError, KeyError):
+        pass
+    try:
+        linhas = (d / "fila.log").read_text(encoding="utf8", errors="replace").split("\n=== ")[-1].strip().splitlines()[1:]
+    except OSError:
+        linhas = []
+    return "o runner parou antes de começar: " + (linhas[-1][:250] if linhas else "sem mensagem; veja fila.log")
+
+
 def concluir(j):
+    if erro := caiu_antes(j):
+        j.update(status="falhou", fim=time.time(), erro=erro, psnr=None)
+        _sizes[0] = 0
+        return
     k = ETAPAS[j["etapa"]]
     st = R.state(rodada_de(j))
     ok = st.get(f"{k}_status") == "ok"
