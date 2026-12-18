@@ -18,7 +18,7 @@
   const tempo = () => A.tempo ?? +$("tempo").value;
   const vai = t => { A.setTempo(t); $("play").textContent = "Tocar"; };
   const manda = (m, tr) => parent.postMessage(m, "*", tr);  // origem do quadro é opaca (CSP sandbox): "*" e o painel confere e.source
-  let A, M, volta = null, modo = 0;  // 0 repetir, 1 vai e volta, 2 uma vez. Padrão do painel: repetir, mesmo em HTML que abre com a caixa marcada
+  let A, M, volta = null, modo = 0, tAnt = -1;  // 0 repetir, 1 vai e volta, 2 uma vez. Padrão do painel: repetir, mesmo em HTML que abre com a caixa marcada
   if ($("vaivolta")) $("vaivolta").checked = false;
 
   function estado() {
@@ -43,9 +43,12 @@
     // "uma vez": o player só conhece repetir e vai e volta; a ponte para no último quadro antes de ele voltar ao 1
     // (o passo do laço é no máximo 1 momento, então ele nunca pula de antes de M-1 para depois de M)
     if (modo === 2 && tocando() && !gravando() && tempo() > M - 1) vai(M);
-    // "repetir": no player sozinho o filme trava no último quadro (causa provável: o cache de 48 momentos descarta
-    // o momento 1 antes de mostrar). A ponte leva ao 1 e segue tocando.
-    if (modo === 0 && tocando() && !gravando() && tempo() > M - 0.5) { vai(1); $("play").click(); }
+    // "repetir": no player sozinho o filme trava no fim (o cache de 48 momentos descarta o momento 1 antes de
+    // mostrar). A ponte leva ao 1 e segue tocando. Com menos de 60 quadros por segundo o passo passa de meio
+    // momento e o tempo pode parar antes de M - 0,5: tempo parado no último momento também conta como fim.
+    const tp = tempo();
+    if (modo === 0 && tocando() && !gravando() && (tp > M - 0.5 || tp > M - 1 && tp === tAnt)) { vai(1); $("play").click(); }
+    tAnt = tp;
     const s = estado(), j = JSON.stringify(s);
     if (j !== ult) { ult = j; manda(s); }
     fotos();
