@@ -82,7 +82,7 @@ FERRAMENTAS = [  # (nome, título, descrição, schema, função, tipo) tipo: re
      lambda D, a: D.salvar_pipeline(a), "run"),
     ("list_tags", "List tags", "Tags and which projects carry them.", S(), lambda D, a: D.tags_ler(), "read"),
     ("enqueue", "Add a job to the queue",
-     "Queue COLMAP (poses, CPU), LichtFeld (training, GPU) or a preset test. The queue starts it when its turn and the GPU come. "
+     "Queue COLMAP (poses, CPU by default), LichtFeld (training, GPU) or a preset test. The queue starts it when its turn and the GPU come. "
      "When it runs, COLMAP replaces the scene's poses and LichtFeld replaces its splat; a preset test writes to its own folder.",
      S(**GN, stage=STR("colmap, lichtfeld or teste", enum=["colmap", "lichtfeld", "teste"]), preset=STR("Preset name, for stage teste", opcional=True)),
      lambda D, a: D.enfileirar(a["group"], a["name"], a["stage"], a.get("preset")), "run"),

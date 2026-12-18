@@ -78,7 +78,7 @@ def colmap(pr, **aj):
 roda = R.run
 f, m, mp = colmap({})
 assert "--FeatureExtraction.use_gpu 0" in f and "--FeatureMatching.use_gpu 0" in m and "num_threads" not in f + m + mp
-f, m, mp = colmap({}, sift_gpu=True, threads=4)
+f, m, mp = colmap({}, sift_gpu=True, threads=4)  # image_undistorter também aceita --num_threads (conferido no -h do COLMAP 4)
 assert "--FeatureExtraction.use_gpu 1" in f and "--FeatureMatching.use_gpu 1" in m
 assert "--FeatureExtraction.num_threads 4" in f and "--FeatureMatching.num_threads 4" in m and "--Mapper.num_threads 4" in mp
 f, m, mp = colmap(dict(extractor={"FeatureExtraction.use_gpu": 0}), sift_gpu=True)

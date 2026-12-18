@@ -211,6 +211,22 @@ try:
     D.fila_gravar(D.fila_ler() + [dict(id="T", g="tst", n="cena_t", etapa="lichtfeld", status="na_fila", criado=9)])
     D.fila_passo()
     assert next(j for j in D.fila_ler() if j["id"] == "T")["espera"] == ocup
+    # teste de receita que já chegou no treino: o treino da fila espera por ele com a regra ligada, e roda junto com ela desligada
+    D.ajustes_gravar(dict.fromkeys(F))
+    PROCS.clear()
+    X = dict(id="X", g="tst", n="cena_u", etapa="teste", preset="p_lfs", status="rodando", pid=77, inicio=time.time(), criado=0)
+    (D.R.sdir(D.rodada_de(X)) / "train.log").parent.mkdir(parents=True, exist_ok=True)
+    (D.R.sdir(D.rodada_de(X)) / "train.log").touch()
+    PROCS.append(dict(pid=77, ppid=0, nome="python.exe", cmd="python.exe splat_runner.py teste --grupo tst cena_u"))
+    for regra, esperado in ((True, "a GPU está com o teste"), (False, None)):
+        D.ajustes_gravar({"gpu_um": regra})
+        D.fila_gravar([X, dict(id="T", g="tst", n="cena_t", etapa="lichtfeld", status="na_fila", criado=1)])
+        D.fila_passo()
+        t = next(j for j in D.fila_ler() if j["id"] == "T")
+        assert (esperado in t["espera"]) if esperado else t["status"] == "rodando", t
+    # o runner do teste também não espera o treino da fila com a regra desligada (com ela ligada ficaria aqui, de 10 em 10 s)
+    R.espera_gpu(D.R.sdir(D.rodada_de(X)))
+    (D.R.sdir(D.rodada_de(X)) / "train.log").unlink()
     R.gpu_lock().mkdir()  # trava de outro treino: vale com a regra ligada, não com ela desligada
     assert "travada" in passo(T)["T"]
     assert passo(T, gpu_um=False) == {"T": True}

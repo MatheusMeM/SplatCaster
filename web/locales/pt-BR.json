@@ -716,7 +716,7 @@
  "aj.gpu_um_w": "Dois treinos dividem a VRAM. Se a VRAM não bastar, os dois podem falhar.",
  "aj.sift_gpu": "Processador do COLMAP SIFT",
  "aj.sift_gpu_h": "A GPU é mais rápida. A receita que define o próprio processador fica com ele.",
- "aj.sift_gpu_w": "O SIFT na GPU causou reinício do driver e queda do sistema numa GPU de notebook. Com esta opção, o COLMAP também conta como trabalho de GPU.",
+ "aj.sift_gpu_w": "O SIFT na GPU causou reinício do driver e queda do sistema numa GPU de notebook. Com esta opção, o COLMAP também conta como trabalho de GPU. É preciso um COLMAP com CUDA.",
  "aj.poses": "Treino espera as poses",
  "aj.poses_h": "O treino lê as poses de câmera que o COLMAP grava. Esta regra não muda.",
  "aj.hardware": "Processador e memória",

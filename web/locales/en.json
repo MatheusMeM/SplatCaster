@@ -716,7 +716,7 @@
  "aj.gpu_um_w": "Two trainings share the VRAM. If the VRAM is not sufficient, the two jobs can fail.",
  "aj.sift_gpu": "COLMAP SIFT processor",
  "aj.sift_gpu_h": "The GPU is faster. A recipe that sets its own processor keeps it.",
- "aj.sift_gpu_w": "SIFT on the GPU caused driver resets and system crashes on a laptop GPU. With this option, COLMAP also counts as a GPU job.",
+ "aj.sift_gpu_w": "SIFT on the GPU caused driver resets and system crashes on a laptop GPU. With this option, COLMAP also counts as a GPU job. It needs a COLMAP version with CUDA.",
  "aj.poses": "Training waits for poses",
  "aj.poses_h": "Training reads the camera poses that COLMAP writes. You cannot change this rule.",
  "aj.hardware": "Processor and memory",

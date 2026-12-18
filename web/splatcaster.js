@@ -759,17 +759,18 @@
     const num = (k, val, min, max, step, un, h) => linha(k, `<span class="un"><input class="inp" type="number" required ${at(k)} value="${val}" min="${min}" max="${max}" step="${step}"><span>${un}</span></span>`, h);
     const aviso = x => `<div class="warn">${t(x)}</div>`;
     const th = [2, 4, 6, 8, 12, 16, 24, 32, 64].filter(n => n < AJ.cpu);
+    const sec = k => `class="card${pq().get("s") === k ? " alvo" : ""}" id="aj-${k}" tabindex="-1"`;  // from the link: the mark stays after a poll redraw
     return `<form data-ajf onsubmit="return false" class="ajs"><div>
-      <section class="card" id="aj-rules" tabindex="-1" aria-labelledby="ajt_r"><h2 id="ajt_r">${t("aj.rules")}</h2>
+      <section ${sec("rules")} aria-labelledby="ajt_r"><h2 id="ajt_r">${t("aj.rules")}</h2>
         ${liga("gpu_um")}${v.gpu_um ? "" : aviso("aj.gpu_um_w")}
         ${lista("sift_gpu", [[false, "CPU"], [true, "GPU"]])}${v.sift_gpu ? aviso("aj.sift_gpu_w") : ""}
         <div class="aj"><div><b>${t("aj.poses")}</b><small>${t("aj.poses_h")}</small></div><span class="sub">${t("rule.always")}</span></div></section>
-      <section class="card" id="aj-viewport" tabindex="-1" aria-labelledby="ajt_v"><h2 id="ajt_v">${t("aj.viewport")}</h2>
+      <section ${sec("viewport")} aria-labelledby="ajt_v"><h2 id="ajt_v">${t("aj.viewport")}</h2>
         ${lista("vw_controle", Object.entries(Camera3D.SCHEMES.schemes).map(([k, s]) => [k, s.label.split(" (")[0]]))}
         ${num("vw_fov", v.vw_fov, 20, 100, 1, "°")}
         ${lista("vw_res", [100, 75, 50].map(n => [n, n + " %"]))}
         ${lista("vw_fundo", ["black", "gray", "white"].map(c => [c, t("aj.bg_" + c)]))}</section></div>
-      <section class="card" id="aj-memory" tabindex="-1" aria-labelledby="ajt_m"><h2 id="ajt_m">${t("aj.hardware")}</h2>
+      <section ${sec("memory")} aria-labelledby="ajt_m"><h2 id="ajt_m">${t("aj.hardware")}</h2>
         <div class="aj"><div><b>${t("aj.card")}</b><small>${gpu ? t("aj.card_h", {used: G(gpu.mem_mb), total: G(gpu.mem_total_mb)}) : t(A ? "aj.nocard" : "loading")}</small></div><span class="sub">${gpu ? esc(gpu.nome.replace(/^NVIDIA (GeForce )?/, "")) : "—"}</span></div>
         ${lista("threads", [[0, t("aj.allthreads", {n: AJ.cpu})], ...th.map(n => [n, String(n)])])}
         ${num("vram_mb", (v.vram_mb / 1024).toFixed(1), 0, gpu ? (gpu.mem_total_mb / 1024).toFixed(1) : 192, .1, "GB")}
@@ -1018,7 +1019,7 @@
     if (rota() === "settings") {
       await carregaAj();
       const s = /^(rules|memory|viewport)$/.test(pq().get("s")) && $("aj-" + pq().get("s"));  // link from another page: go to the section once, mark it
-      if (s) { s.scrollIntoView({block: "start"}); s.focus({preventScroll: true}); s.classList.add("alvo"); }
+      if (s) { s.scrollIntoView({block: "start"}); s.focus({preventScroll: true}); }
     }
     if (rota() === "knowledge" && !PL) { try { PL = await P.get("/api/plano"); } catch (e) { PL = {estados: [], docs: []}; } render(); }
     if (rota() === "knowledge") carregaSaber();
