@@ -20,6 +20,7 @@ CFG = dict(root=str(_BASE / "data"), colmap="colmap", lfs="LichtFeld-Studio", br
 CONFIG = Path(os.environ.get("SPLATCASTER_CONFIG") or Path(__file__).resolve().parent / "splatcaster.json")
 if CONFIG.exists():
     CFG.update(json.loads(CONFIG.read_text(encoding="utf8")))
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # a fila abre o runner com -P, que tira esta pasta do caminho de import
 import plataforma as SO
 
 ROOT = Path(CFG["root"])
@@ -172,6 +173,46 @@ def run(cmd, log, timeout=None, cwd=None):
         f.write(f"\n$ {' '.join(map(str, cmd))}\n")
         f.flush()
         return subprocess.run(list(map(str, cmd)), stdout=f, stderr=subprocess.STDOUT, timeout=timeout, creationflags=NW, cwd=cwd).returncode
+
+
+SEM_LOG_S = 600  # o maior silêncio de um LichtFeld são, nos logs desta máquina, foi de 36 s
+
+
+def run_vigiado(cmd, log, logs, timeout, sem_log=SEM_LOG_S, passo=5):
+    """Como run(), mas encerra o programa se nenhum arquivo de `logs` mudar de tamanho por `sem_log` segundos.
+    Quando o driver de vídeo reinicia (TDR), o LichtFeld fica preso sem sair, e só o timeout de horas o derrubava."""
+    def tamanhos():
+        out = []
+        for p in logs:
+            try:
+                with open(p, "rb") as f:  # o tamanho do diretório atrasa no Windows enquanto o outro processo escreve
+                    out.append(f.seek(0, 2))
+            except OSError:
+                out.append(None)
+        return out
+    with open(log, "a", encoding="utf8", errors="replace") as f:
+        f.write(f"\n$ {' '.join(map(str, cmd))}\n")
+        f.flush()
+        p = subprocess.Popen(list(map(str, cmd)), stdout=f, stderr=subprocess.STDOUT, creationflags=NW)
+    nome, ini, visto, antes = Path(cmd[0]).stem, time.monotonic(), time.monotonic(), tamanhos()
+    try:
+        while True:
+            try:
+                return p.wait(passo)
+            except subprocess.TimeoutExpired:
+                pass
+            agora, t = tamanhos(), time.monotonic()
+            if agora != antes:
+                antes, visto = agora, t
+            if t - visto > sem_log:
+                raise RuntimeError(f"{nome} travou: {sem_log / 60:.0f} min sem escrever no log. "
+                                   "Causa comum: o driver de vídeo reiniciou. Treine de novo.")
+            if t - ini > timeout:
+                raise RuntimeError(f"{nome} passou do limite de {timeout / 3600:.1f} h")
+    finally:
+        if p.poll() is None:
+            p.kill()
+            p.wait()
 
 
 def probe_duration(path):
@@ -459,9 +500,9 @@ def train(scene, pr=None):
             rc = run([brush(), scene.get("dataset") or d / "dataset", "--total-steps", iters, "--max-resolution", MAX_PX, "--eval-split-every", 8,
                       "--export-path", out, "--export-name", "splat.ply", "--export-every", iters], log, timeout=lim)
         else:
-            rc = run([LFS, "--headless", "-d", scene.get("dataset") or d / "dataset", "-o", out, "-i", iters, "--eval",
+            rc = run_vigiado([LFS, "--headless", "-d", scene.get("dataset") or d / "dataset", "-o", out, "-i", iters, "--eval",
                       "--export", "ply", "--max-width", MAX_PX, "--log-file", d / "lfs_internal.log"] + list(pr.get("flags") or []),
-                     log, timeout=int(2 * 3600 * max(1, iters / ITERS)))
+                     log, [log, d / "lfs_internal.log"], timeout=int(2 * 3600 * max(1, iters / ITERS)))
     finally:
         gpu_lock().rmdir()
     plys = sorted(out.rglob("*.ply"), key=lambda p: p.stat().st_mtime)

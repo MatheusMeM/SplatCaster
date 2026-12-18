@@ -41,6 +41,7 @@ def fake_iniciar(j):  # o runner "nasce": PID novo com a linha de comando do spl
 
 
 def morre(j):  # o processo do job termina
+    R.save_state(D.rodada_de(j))  # o runner de verdade sempre grava o estado antes de sair
     PROCS[:] = [p for p in PROCS if p["pid"] != j["pid"]]
 
 
