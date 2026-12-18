@@ -276,6 +276,8 @@
     render();
     if (MT.cat.plugins.some(m => m.status === "instalando")) setTimeout(carregaMetodos, 3000);
   }
+  const itPar = m => (m?.params || []).find(p => p.id === "iters");
+  const rot = (p, k = "par.", pt = p.rotulo) => CUR[k + p.id] ?? (lang === "en" ? EN[k + p.id] : null) ?? pt ?? p.id;  // plugin.json labels are pt-BR; en comes from the locale
   const valores = (m, s) => ({...Object.fromEntries((m.params || []).map(p => [p.id, p.padrao])), ...(m.presets?.[s.preset] || {}), ...(s.params || {})});
   const porEtapa = e => (MT.cat?.plugins || []).filter(m => m.etapa === e);
   const passo = id => ({plugin: id, preset: Object.keys(plg(id)?.presets || {})[0]});
@@ -396,7 +398,7 @@
       : p.tipo === "lista" ? `<textarea class="inp" rows="2" ${a}>${esc((v || []).join("\n"))}</textarea>`
       : p.tipo === "dict" ? `<textarea class="inp mono" rows="3" ${a}>${esc(Object.keys(v || {}).length ? JSON.stringify(v, null, 1) : "")}</textarea>`
       : `<input class="inp" ${p.tipo === "texto" ? "" : `type="number" step="${p.tipo === "int" ? 1 : "any"}"${p.min != null ? ` min="${p.min}"` : ""}${p.max != null ? ` max="${p.max}"` : ""}`} value="${esc(v ?? "")}" ${a}>`;
-    const r = `<span title="${esc(p.ajuda || "")}">${esc(p.rotulo || p.id)}</span>`;
+    const r = `<span title="${esc(rot(p, "parh.", p.ajuda || ""))}">${esc(rot(p))}</span>`;
     return p.tipo === "bool" ? `<label class="pp ck">${ctl}${r}</label>` : `<label class="pp">${r}${ctl}</label>`;
   }
   function editor() {
@@ -489,11 +491,16 @@
   document.addEventListener("input", e => {
     if (e.target.closest("[data-mtq]")) { MT.q = e.target.value; return render(); }
     if (MT.ed && e.target.closest("[data-ped]") && ["nome", "descricao"].includes(e.target.name)) MT.ed[e.target.name] = e.target.value;
+    if (TP.ed && "tpnome" in e.target.dataset) { TP.ed.nome = e.target.value; const b = document.querySelector("[data-tpgo]"), q = tpPorque(pjCena()); if (b) b.disabled = !!q; }
   });
   document.addEventListener("change", e => {
-    const el = e.target, d = el.dataset, E = MT.ed;
-    if (!E || !el.closest("[data-ped]")) return;
+    const el = e.target, d = el.dataset, noTP = !!el.closest("[data-tp]"), E = noTP ? TP.ed : MT.ed;
+    if (!E || !el.closest("[data-ped],[data-tp]")) return;
     let fora = [];
+    if ("tpit" in d) { const v = parseInt(el.value, 10), ch = d.tpit === "test" ? "it_teste" : "it_final", x = E.etapas[tpTr(E)], era = tpIt()[d.tpit];
+      P.api("/api/ajustes", JSON.stringify({[ch]: v})).then(r => { AJ = r; if (x?.params?.iters === era) x.params.iters = v; TP.msg = null; }, err => { TP.msg = {ok: false, txt: tx("aj.notsaved", {e: err.message})}; }).then(pintaTP); return; }
+    if ("tpnome" in d) return;
+    if ("pde" in d && noTP) { PJ.mod = el.value; abreTP(el.value); return pintaTP(); }
     if ("pde" in d) { abreEd(el.value); return render(true); }
     if ("pin" in d) { E.inicio = el.value; fora = arruma(E); }
     else if ("np" in d) { E.etapas[+d.np] = passo(el.value); fora = arruma(E); }
@@ -502,7 +509,9 @@
     else if ("pp" in d) { const v = lePar(el); if (v === null) return; const s = E.etapas[+d.pp]; s.params = {...s.params, [d.id]: v}; }
     else if ("adv" in d) MT.adv = el.checked;
     else return;
-    MT.msg = fora.length ? {ok: false, txt: t("pl.dropped", {l: fora.join(", ")})} : null; render(true);
+    const msg = fora.length ? {ok: false, txt: tx("pl.dropped", {l: fora.join(", ")})} : null;
+    if (noTP) { TP.msg = msg; return pintaTP(); }
+    MT.msg = msg; render(true);
   });
   // Compare: one project, one line per run (project\\runs\\preset) plus its current result
   const CMP = {k: null, R: null}, TS = {c: new Set(), p: new Set()};
@@ -835,12 +844,16 @@
       : `<div class="vis" id="pjVis"><div class="vzv" id="pjNovo"></div></div>`;
     return `${barra([["#projects", t("nav.projects")], [null, esc(s.titulo || s.name)]], abasPj(s, "project"))}<div class="pj"><div class="hd" id="pjHd"></div><div class="etapas" id="pjEt"></div><div class="hero">${vis}<div class="card trs" id="pjTr"></div></div><div id="pjAb"></div></div>`;
   }
+  function naoPreset(s, p) {  // why a saved recipe cannot run on this project now
+    const J = jobs(s), vem = s.poses !== false || J.some(j => j.etapa === "colmap");
+    return PR.sem_script?.[p.nome] ? t("pj.noscript") : PR.faltando?.[p.nome]?.length ? t("pj.missing") : J.some(j => j.preset === p.nome) ? t("pj.inqueue")
+      : PR.poses?.includes(p.nome) && !vem ? t("pj.needposes") : PR.db?.includes(p.nome) && !s.db ? t("pj.needdb") : "";
+  }
   function escolha(s) {  // the model chooser: the default recipe or a method (preset) from Methods
     const copia = s.externo && !s.cena, ok = copia || (s.frames ?? 0) >= 3, J = jobs(s);
     const vem = s.poses !== false || J.some(j => j.etapa === "colmap");
     // why an option cannot run now; every reason is on the card, before the click
-    const nao = p => PR.sem_script?.[p.nome] ? t("pj.noscript") : PR.faltando?.[p.nome]?.length ? t("pj.missing") : J.some(j => j.preset === p.nome) ? t("pj.inqueue")
-      : PR.poses?.includes(p.nome) && !vem ? t("pj.needposes") : PR.db?.includes(p.nome) && !s.db ? t("pj.needdb") : "";
+    const nao = p => naoPreset(s, p);
     const ops = [{k: "", nome: t("pj.recipe"), d: s.sfm === "ok" ? "LichtFeld" : "COLMAP + LichtFeld", nao: busy(s) || J.length ? t("pj.busy") : ""},
       ...(PR?.presets || []).map(p => ({k: p.nome, nome: p.nome, d: p.descricao || (MT.cat?.cadeias?.[p.nome] ? cadeiaTxt(MT.cat.cadeias[p.nome]) : ""), nao: nao(p), feito: s.rodadas?.[p.nome]}))];
     if (!ops.some(o => o.k === PJ.mod && !o.nao)) PJ.mod = ops.find(o => !o.nao)?.k ?? "";
@@ -885,7 +898,10 @@
     const falhas = Object.entries(s.rodadas || {}).filter(([k, e]) => e && !jobs(s).some(j => j.preset === k));
     const linhas = jobs(s).map(j => `<a class="pjt" href="#queue"><b>${esc(j.preset || t("step." + j.etapa))}</b><span class="db"><span class="dot ${j.status === "rodando" ? "r" : "o"}"></span> ${t(j.status === "rodando" ? "pj.running" : "pj.queued")}</span>${j.espera ? `<small title="${esc(j.espera)}">${esc(j.espera)}</small>` : ""}</a>`).join("")
       + falhas.map(([k, e]) => `<div class="pjt"><b>${esc(k)}</b><span class="db"><span class="dot w"></span> ${t("pj.failed")}</span><small title="${esc(e)}">${esc(e)}</small></div>`).join("");
-    set("pjTr", `<div class="cab"><span class="lbl">${t("pj.list", {n})}</span>${p ? `<button class="b sm" data-treino>${ic("mais")}${t("pj.new")}</button>` : ""}</div>
+    const hero = $("pjTr")?.parentElement, foco = hero?.querySelector("[data-tp]")?.contains(document.activeElement) && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
+    hero?.classList.toggle("tpon", TP.on && p);
+    if (TP.on && p) { if (force || !foco) set("pjTr", painelTP(s)); }  // a poll does not rewrite the panel while the user types in it
+    else set("pjTr", `<div class="cab"><span class="lbl">${t("pj.list", {n})}</span>${p ? `<button class="b sm" data-treino>${ic("mais")}${t("pj.new")}</button>` : ""}</div>
       ${n > 1 ? `<label class="abre"><span class="lbl">${t("pj.opens")}</span><select class="ord" data-abre><option value="">${t("pj.opens_last")}</option>${vs.map(x => `<option value="${esc(x.id)}"${x.id === s.fixo ? " selected" : ""}>${esc(x.id)}</option>`).join("")}</select></label>` : ""}
       ${linhas && !n ? `<div class="lista">${linhas}</div>` : ""}${n ? `<div class="lista">${linhas}${vs.map(x => `<a class="pjt ${x === v ? "on" : ""}" href="${esc(pjHref(s, x.id))}" data-vid="${esc(x.id)}"><b title="${esc(x.id)}">${esc(x.id)}</b><span class="db ${dB(x) != null && dB(x) === melhor ? "melhor" : ""}">${dB(x) != null ? fmt(dB(x), 2) + " dB" : "—"}</span>${x.gerador ? `<small title="${esc(x.gerador)}">${esc(x.gerador)}</small>` : ""}
         <span class="tg"><span class="pill ${TIPO[tipo(x)].cls}">${t("type." + tipo(x))}</span>${x.id === s.padrao ? `<span class="pill">${t(s.fixo ? "pj.default_pill" : "pj.latest_pill")}</span>` : ""}${x.mb != null ? `<span class="pill">${fmt(x.mb, x.mb < 10 ? 1 : 0)} MB</span>` : ""}</span></a>`).join("")}</div>
@@ -907,10 +923,93 @@
   // the file that "Open folder" selects in Explorer: the open version, else a study file, else a photo
   const pjArq = s => { const v = pjVer(s), u = v && (v.ply || v.html), p = u && new URL(u, location.href).searchParams.get("p");
     return p || (s.midias || []).flatMap(g => g.itens).find(i => i.caminho)?.caminho || (s.fotos || []).find(f => f.caminho)?.caminho || ""; };
-  function dlgTreino() {
-    const s = pjCena(); if (!s) return;
-    $("ov").onclick = null;
-    $("ov").innerHTML = `<div class="fundo" data-fecha></div><div class="dlg pjd" role="dialog"><div class="ph"><b style="font:500 20px var(--display)">${t("pj.new")} · ${esc(s.titulo || s.name)}</b><button class="x" data-fecha aria-label="${esc(t("close"))}">${ic("x")}</button></div>${escolha(s)}</div>`;
+  // ---- training panel: the right column of the project page. Steps in the order they run; the recipe is the same object the Methods editor saves.
+  const TP = {on: false, k: null, ed: null, base: "", ab: 3, adv: false, msg: null};
+  const tpIt = () => ({test: AJ?.valores?.it_teste ?? 5000, final: AJ?.valores?.it_final ?? 10000});
+  const tpSig = E => E.inicio + JSON.stringify(E.etapas);
+  const tpSuja = () => !!TP.ed && tpSig(TP.ed) !== TP.base;
+  const tpTr = E => E.etapas.findIndex(x => plg(x.plugin)?.etapa === "treino");
+  function abreTP(nome) {  // the recipe that the panel starts from: the default recipe or a saved one. A project with poses uses them.
+    const s = pjCena(), C = MT.cat?.cadeias || {}, p = (PR?.presets || []).find(x => x.nome === nome);
+    const L = structuredClone(C[nome] || C[PR?.padrao] || C.baseline || [{plugin: "colmap", preset: "sift"}, {plugin: "lichtfeld", preset: "7k"}]);
+    const E = TP.ed = {de: p ? nome : "", nome: nomeLivre(((p ? nome : "recipe") + "_v2").slice(0, 36)), descricao: p?.descricao || "",
+      inicio: plg(L[0]?.plugin)?.entrada === "poses" || (!p && s?.sfm === "ok") ? "poses" : "fotos", etapas: L};
+    arruma(E); TP.base = tpSig(E); TP.msg = null; TP.k = s && key(s);
+  }
+  function tpPorque(s) {  // why Start is disabled. Empty = it can start.
+    const E = TP.ed, J = jobs(s), copia = s.externo && !s.cena;
+    if (!(copia || (s.frames ?? 0) >= 3)) return t("pj.need3");
+    if (!tpSuja()) { const p = (PR?.presets || []).find(x => x.nome === E.de); return p ? naoPreset(s, p) : busy(s) || J.length ? t("pj.busy") : ""; }
+    const falta = E.etapas.map(x => plg(x.plugin)).filter(m => m?.status !== "instalado" && !(m?.id === "lichtfeld" && plg("brush")?.status === "instalado")).map(m => m?.nome || "?");
+    if (falta.length) return t("pl.needinstall", {l: falta.join(", ")});
+    if (E.inicio === "poses" && plg(E.etapas[0]?.plugin)?.entrada === "poses" && !(s.poses !== false || J.some(j => j.etapa === "colmap"))) return t("pj.needposes");
+    return /^[a-z0-9_]{1,40}$/.test(E.nome.trim()) ? "" : t("pl.badname");
+  }
+  function painelTP(s) {
+    if (!MT.cat || !PR) return `<div class="tp"><div class="vazio">${t("loading")}</div></div>`;
+    if (MT.cat.erro) return `<div class="tp"><div class="warn" role="alert">${esc(MT.cat.erro)} <button class="b sm" data-mretry>${t("pl.reload")}</button></div></div>`;
+    if (!TP.ed || TP.k !== key(s)) abreTP("");  // always opens on the default recipe
+    const E = TP.ed, k = tpTr(E), tr = E.etapas[k], mt = plg(tr?.plugin), d4 = mt?.saida === "splat4d", suja = tpSuja(), IT = tpIt();
+    const fr = s.frames, vem = s.poses !== false || jobs(s).some(j => j.etapa === "colmap"), semPoses = mt?.entrada === "fotos";
+    const opt = (m, sel) => `<option value="${esc(m.id)}"${sel ? " selected" : ""}>${esc(m.nome)}${m.status === "instalado" ? "" : " · " + esc(t("pl.notinstalled"))}</option>`;
+    const pars = (i, av) => { const x = E.etapas[i], m = plg(x.plugin), V = m ? valores(m, x) : {};
+      return (m?.params || []).filter(p => !!p.avancado === av).map(p => campoParam(i, p, V[p.id]).replace('type="checkbox"', 'type="checkbox" class="swi"')).join(""); };
+    const metodo = (i, ops) => { const x = E.etapas[i], m = plg(x.plugin), nAv = (m?.params || []).filter(p => p.avancado).length;
+      return `<label class="tpl"><span>${t("pl.method")}</span><select class="inp" data-np="${i}">${ops.map(o => opt(o, o.id === x.plugin)).join("")}${m ? "" : `<option selected>${esc(x.plugin)}</option>`}</select></label>
+        ${m && Object.keys(m.presets || {}).length ? `<label class="tpl"><span>${t("pl.preset")}</span><select class="inp" data-npr="${i}"><option value="">${t("pl.defaults")}</option>${Object.keys(m.presets).map(o => `<option${o === x.preset ? " selected" : ""}>${esc(o)}</option>`).join("")}</select></label>` : ""}
+        ${m?.descricao ? `<p class="tpd">${esc(rot(m, "pld.", m.descricao))}</p>` : ""}
+        ${m && m.status !== "instalado" ? `<div class="kv tpi">${botaoPlugin(m)}<small class="sub">${esc(m.licenca)}</small></div>` : ""}
+        ${i === k && itPar(m) ? `<div class="tpit" role="radiogroup" aria-label="${esc(t("tp.iterations"))}">${["test", "final"].map(q => `<div class="tpm ${valores(m, x).iters === IT[q] ? "on" : ""}"><button type="button" role="radio" aria-checked="${valores(m, x).iters === IT[q]}" data-tpmodo="${q}"><i></i>${t("tp." + q)}</button><label><input class="inp" type="number" min="100" max="200000" step="100" value="${IT[q]}" data-tpit="${q}" name="tpit_${q}" aria-label="${esc(t("tp." + q) + ": " + t("tp.iterations"))}"><span>${t("tp.iterations")}</span></label></div>`).join("")}</div>` : ""}
+        ${m && !(m.params || []).length ? `<p class="tpd">${t("tp.noopts")}</p>` : `<div class="tpp">${pars(i, false)}</div>`}
+        ${i === k && m?.nativo === "lichtfeld" ? `<p class="tpd">${t("tp.photow", {n: AJ?.valores?.max_px ?? 1600})} <a href="#settings?s=memory">${t("nav.settings")}</a></p>` : ""}
+        ${nAv ? `<button type="button" class="tpa" data-tpadv aria-expanded="${TP.adv}"><span>${ic("desce")}${t("tp.adv")}</span><small>${t("tp.nopt", {n: nAv})}</small></button>${TP.adv ? `<div class="tpp">${pars(i, true)}</div>` : ""}` : ""}`; };
+    const ac = E.etapas.slice(k + 1), fim = plg(E.etapas.at(-1)?.plugin)?.saida, acs = porEtapa("acabamento").filter(x => x.entrada === fim);
+    const nMud = E.etapas.reduce((a, x) => a + Object.keys(x.params || {}).length, 0);
+    const passoH = (n, nome, res, ok, corpo) => `<section class="tps ${TP.ab === n ? "ab" : ""}"><button type="button" class="tph" data-tpab="${n}" aria-expanded="${TP.ab === n}"><span class="n ${ok ? "ok" : ""}">${ok ? ic("ok") : n}</span><span class="tx"><b>${nome}</b><small title="${esc(res)}">${esc(res)}</small></span>${ic("desce")}</button>${TP.ab === n ? `<div class="tpc">${corpo}</div>` : ""}</section>`;
+    const porque = tpPorque(s), ps = PR.presets || [];
+    return `<div class="tp" data-tp><div class="cab"><h2>${t("tp.title")}</h2><button class="x" data-tpx aria-label="${esc(t("close"))}" title="${esc(t("close"))}">${ic("x")}</button></div>
+      <label class="tpl"><span>${t("tp.recipe")}</span><select class="inp" data-pde><option value="">${t("pj.recipe")}</option>${ps.map(p => `<option${p.nome === E.de ? " selected" : ""}>${esc(p.nome)}</option>`).join("")}</select></label>
+      <div class="tpcat" role="radiogroup" aria-label="${esc(t("tp.kind"))}"><button type="button" role="radio" aria-checked="${!d4}" class="${d4 ? "" : "on"}" data-tpcat="splat">${t("tp.cat3d")}</button><button type="button" role="radio" aria-checked="${d4}" class="${d4 ? "on" : ""}" data-tpcat="splat4d">${t("tp.cat4d")}</button></div>
+      <div class="tpb">
+      ${passoH(1, t("pj.s1"), fr != null ? tx("photos", {n: fr}) : tx("pj.nophotos"), (fr ?? 0) >= 3, `<p class="tpd">${(fr ?? 0) >= 3 ? t("tp.photosok") : t("pj.need3")}</p>${!s.externo ? `<a class="b sm" href="#photos?${qgn(s)}">${t("pj.open_photos")}</a>` : ""}`)}
+      ${passoH(2, t("pj.s2"), semPoses ? tx("tp.notneeded") : E.inicio === "poses" ? tx("tp.useposes") + (s.registered != null ? ` · ${fmt(s.registered)}/${fmt(fr ?? 0)}` : "") : cadeiaTxt([E.etapas[0]]), !semPoses && E.inicio === "poses" && s.sfm === "ok",
+        semPoses ? `<p class="tpd">${t("tp.noposes", {m: esc(mt.nome)})}</p>`
+        : `<div class="tpr"><label><input type="radio" name="tpin" data-pin value="poses"${E.inicio === "poses" ? " checked" : ""}${vem ? "" : " disabled"}><span>${t("tp.useposes")}<small>${vem ? (s.registered != null ? t("pj.reg", {reg: fmt(s.registered), n: fmt(fr ?? 0)}) : "") : t("tp.noposesyet")}</small></span></label>
+            <label><input type="radio" name="tpin" data-pin value="fotos"${E.inicio === "fotos" ? " checked" : ""}><span>${t("tp.newposes")}<small>${t("tp.newposesd")}</small></span></label></div>
+          ${E.inicio === "fotos" && k > 0 ? metodo(0, porEtapa("poses")) : ""}`)}
+      ${passoH(3, t("pj.s3"), tr ? cadeiaTxt([tr]) + (Object.keys(tr.params || {}).length ? " · " + tx("pl.changed", {n: Object.keys(tr.params).length}) : "") : "—", false,
+        tr ? metodo(k, porEtapa("treino").filter(x => (x.saida === "splat4d") === d4)) : "")}
+      ${passoH(4, t("pj.s4"), ac.length ? cadeiaTxt(ac) : tx("tp.nofinish"), false,
+        `${ac.map((x, j) => { const i = k + 1 + j, m = plg(x.plugin); return `<div class="tpac"><div class="kv"><b>${esc(m?.nome || x.plugin)}</b><button type="button" class="x" data-rm="${i}" aria-label="${esc(t("pl.remove"))}" title="${esc(t("pl.remove"))}">${ic("x")}</button></div>${metodo(i, porEtapa("acabamento").filter(o => o.entrada === plg(E.etapas[i - 1].plugin)?.saida))}</div>`; }).join("")}
+        ${acs.length ? `<select class="inp" data-padd aria-label="${esc(t("pl.addfinish"))}"><option value="">+ ${t("tp.addfinish")}</option>${acs.map(x => opt(x)).join("")}</select>` : `<p class="tpd">${t("pl.nofinish", {tipo: t("pl.t." + (fim || "splat"))})}</p>`}`)}
+      </div>
+      <div class="tpf">${suja ? `<label class="tpl"><span>${t("tp.saveas")}</span><input class="inp" name="tpnome" data-tpnome value="${esc(E.nome)}" autocomplete="off" pattern="[a-z0-9_]{1,40}" title="${esc(t("pl.badname"))}"></label>` : ""}
+        ${TP.msg ? `<div class="${TP.msg.ok ? "sub" : "warn"}" role="status">${esc(TP.msg.txt)}</div>` : ""}
+        <div class="tpln"><p class="tpd" id="tpPq" title="${esc(porque || cadeiaTxt(E.etapas))}">${esc(porque || cadeiaTxt(E.etapas) + (nMud ? " · " + tx("pl.changed", {n: nMud}) : ""))}</p><button type="button" class="lnk" data-tpreset>${t("tp.reset")}</button></div>
+        <div class="tpbt"><button type="button" class="b" data-tpsave ${suja ? "" : "disabled"}>${t("tp.save")}</button><button type="button" class="b p" data-tpgo ${porque ? `disabled aria-describedby="tpPq"` : ""}>${t("tp.start")}</button></div></div></div>`;
+  }
+  function pintaTP() {  // redraws the project parts and puts the keyboard focus back on the same control
+    const a = document.activeElement, sel = a?.closest?.("[data-tp]") && (a.name ? `[data-tp] [name="${CSS.escape(a.name)}"]${a.type === "radio" ? `[value="${a.value}"]` : ""}` : Object.entries(a.dataset).map(([q, v]) => `[data-${q.replace(/[A-Z]/g, c => "-" + c.toLowerCase())}="${CSS.escape(v)}"]`).join("") && "[data-tp] " + a.tagName + Object.entries(a.dataset).map(([q, v]) => `[data-${q.replace(/[A-Z]/g, c => "-" + c.toLowerCase())}="${CSS.escape(v)}"]`).join(""));
+    const y = document.querySelector(".tpb")?.scrollTop;
+    pjParciais(true);
+    const b = document.querySelector(".tpb"); if (b && y) b.scrollTop = y;
+    if (sel) document.querySelector(sel)?.focus({preventScroll: true});
+  }
+  async function salvaTP() {
+    const E = TP.ed, nome = E.nome.trim();
+    await P.api("/api/pipeline", JSON.stringify({nome, descricao: E.descricao, etapas: E.etapas}));
+    await recarregaPresets(); E.de = nome; TP.base = tpSig(E); PJ.mod = nome;
+  }
+  async function rodar() {  // sends the chosen recipe (PJ.mod; empty = the default recipe) of the open project to the queue
+    const s = pjCena(); if (!s || enviando || bloqueado()) return;
+    const q = qgn(s), m = PJ.mod, nome = m || t("pj.recipe"), refaz = m && s.rodadas?.[m] != null;
+    const troca = refaz && !s.rodadas[m] ? t("pj.replace_run") : !m && (s.externo ? s.cena?.train : s.train) === "ok" ? t("pj.replace") : "";
+    if (troca && !confirm(tx("pj.runconfirm", {m: m || tx("pj.recipe"), p: s.titulo || s.name}) + " " + tx(refaz && !s.rodadas[m] ? "pj.replace_run" : "pj.replace"))) return;  // asks only when a result is lost
+    return envia(`${s.titulo || s.name} · ${m || tx("pj.recipe")}`, async () => {
+      if (TP.on && tpSuja()) await salvaTP();
+      if (m) await P.api(`/api/fila?${q}&etapa=teste&preset=${encodeURIComponent(m)}${refaz ? "&refaz=1" : ""}`);
+      else { if (s.sfm !== "ok") await P.api(`/api/fila?${q}&etapa=colmap`); await P.api(`/api/fila?${q}&etapa=lichtfeld`); }
+    });
   }
 
   // ---- render
@@ -1025,6 +1124,7 @@
     if (rota() === "knowledge") carregaSaber();
     if (rota() === "agents") { try { [AG, MD] = await Promise.all([P.get("/api/agentes"), P.get("/api/modelo")]); } catch (e) {} render(); }
     if (rota() === "project" && !PR) { try { PR = await P.get("/api/presets"); } catch (e) {} render(); }
+    if (rota() === "project" && !AJ?.valores) { try { AJ = await P.get("/api/ajustes"); } catch (e) {} pjParciais(true); }
     if (rota() === "methods") carregaMet().then(() => pq().get("g") && $("cmp")?.scrollIntoView());
     if (["plan", "docs"].includes(rota())) { const s = pq().get("s"); if (s) localStorage.setItem("pl_sub", s); carregaPlano(); }
     if (["methods", "queue", "project", "setup"].includes(rota()) && !MT.cat) carregaMetodos();
@@ -1033,7 +1133,7 @@
   }
   addEventListener("hashchange", () => {
     const k = rota() === "project" && pq().get("g") + "/" + pq().get("n");
-    if (k !== PJ.k) { PJ.k = k; PJ.aba = null; PJ.mod = ""; }  // another project: first tab, default recipe
+    if (k !== PJ.k) { PJ.k = k; PJ.aba = null; PJ.mod = ""; TP.on = false; TP.ed = null; }  // another project: first tab, default recipe
     $("main").scrollTop = 0; scrollTo(0, 0); abreRota();
   });
 
@@ -1129,7 +1229,7 @@
     if (el.closest("[data-todas]")) { filtrados().forEach(s => sel.add(key(s))); return render(true); }
     if (el.closest("[data-limpa]")) { sel.clear(); return render(true); }
     if (el.closest("[data-novo]")) return abreNovo();
-    if (el.closest("[data-treino]")) { const s = pjCena(); if (s && !(s.versoes || []).length) return $("pjNovo")?.scrollIntoView({behavior: "smooth", block: "center"}); return dlgTreino(); }
+    if (el.closest("[data-treino]")) { TP.on = true; pjParciais(true); return document.querySelector("[data-tp] [data-pde]")?.focus(); }
     const md = el.closest("[data-mod]");
     if (md) { PJ.mod = md.dataset.mod; return pintaEscolha(); }
     const ab = el.closest("[data-aba]"); if (ab) { PJ.aba = ab.dataset.aba; return pjParciais(true); }
@@ -1137,16 +1237,21 @@
     if (xp) { try { await P.api("/api/explorer?p=" + encodeURIComponent(xp.dataset.exp)); } catch (x) { alert(x.message); } return; }
     const ch = el.closest("[data-cheia]");
     if (ch) { ch.textContent = t($("pjVis").classList.toggle("cheia") ? "pj.exitfull" : "pj.fullscreen"); return; }
-    if (el.closest("[data-rodar]")) {
-      const s = pjCena(); if (!s || enviando || bloqueado()) return;
-      const q = qgn(s), m = PJ.mod, nome = m || t("pj.recipe"), refaz = m && s.rodadas?.[m] != null;
-      const troca = refaz && !s.rodadas[m] ? t("pj.replace_run") : !m && (s.externo ? s.cena?.train : s.train) === "ok" ? t("pj.replace") : "";
-      if (troca && !confirm(t("pj.runconfirm", {m: nome, p: s.titulo || s.name}) + " " + troca)) return;  // asks only when a result is lost
-      return envia(`${s.titulo || s.name} · ${nome}`, async () => {
-        if (m) await P.api(`/api/fila?${q}&etapa=teste&preset=${encodeURIComponent(m)}${refaz ? "&refaz=1" : ""}`);
-        else { if (s.sfm !== "ok") await P.api(`/api/fila?${q}&etapa=colmap`); await P.api(`/api/fila?${q}&etapa=lichtfeld`); }
-      });
-    }
+    if (el.closest("[data-rodar]")) return rodar();
+    if (el.closest("[data-tpx]")) { TP.on = false; return pjParciais(true); }
+    const tab = el.closest("[data-tpab]"); if (tab) { TP.ab = TP.ab === +tab.dataset.tpab ? 0 : +tab.dataset.tpab; return pintaTP(); }
+    if (el.closest("[data-tpadv]")) { TP.adv = !TP.adv; return pintaTP(); }
+    const tc = el.closest("[data-tpcat]");
+    if (tc) { const E = TP.ed, k = tpTr(E), L = porEtapa("treino").filter(m => m.saida === tc.dataset.tpcat);
+      if (plg(E.etapas[k]?.plugin)?.saida !== tc.dataset.tpcat && L.length) { E.etapas[k] = passo((L.find(m => m.status === "instalado") || L[0]).id); const fora = arruma(E); TP.msg = fora.length ? {ok: false, txt: tx("pl.dropped", {l: fora.join(", ")})} : null; TP.ab = 3; }
+      return pintaTP(); }
+    const tm = el.closest("[data-tpmodo]");
+    if (tm) { const x = TP.ed.etapas[tpTr(TP.ed)]; x.params = {...x.params, iters: tpIt()[tm.dataset.tpmodo]}; return pintaTP(); }
+    if (el.closest("[data-tpsave]")) { try { await salvaTP(); TP.msg = {ok: true, txt: tx("pl.saved", {nome: TP.ed.nome})}; } catch (x) { TP.msg = {ok: false, txt: x.message}; } return pintaTP(); }
+    if (el.closest("[data-tpgo]")) { const s = pjCena(); if (!s || tpPorque(s)) return; PJ.mod = tpSuja() ? TP.ed.nome.trim() : TP.ed.de; await rodar(); return pintaTP(); }
+    if (el.closest("[data-tpreset]")) { if (!confirm(tx("tp.resetconfirm"))) return;
+      try { AJ = await P.api("/api/ajustes", JSON.stringify({it_teste: null, it_final: null})); } catch (x) { alert(x.message); }
+      abreTP(""); PJ.mod = ""; return pintaTP(); }
     const row = el.closest("[data-href]"); if (row && !el.closest("a,button")) return location.href = row.dataset.href;
     const lg = el.closest("[data-lang]"); if (lg) { localStorage.setItem("sc_lang", lg.dataset.lang); return location.reload(); }
     const lf = el.closest("[data-lform]"); if (lf) { LI = {...LI, form: lf.dataset.lform === "1", edita: null}; return render(true); }
@@ -1202,7 +1307,7 @@
     if (ins) { const m = plg(ins.dataset.inst);
       if (!confirm(t("pl.confirm", {nome: m.nome, lic: m.licenca, size: m.tamanho_mb ? P.mb(m.tamanho_mb * 2 ** 20) + (m.disco_mb ? t("pl.disk", {d: P.mb(m.disco_mb * 2 ** 20)}) : "") : "—"}) + (m.comercial === false ? "\n" + t("pl.noncomwarn") : ""))) return;
       try { await P.api(`/api/plugins/instalar?id=${encodeURIComponent(m.id)}&ok=1`); } catch (x) { alert(x.message); } await carregaMetodos(); return rota() === "setup" ? carregaMotores() : undefined; }
-    const rm = el.closest("[data-rm]"); if (rm) { MT.ed.etapas.splice(+rm.dataset.rm, 1); arruma(MT.ed); MT.msg = null; return render(true); }
+    const rm = el.closest("[data-rm]"); if (rm) { const E = rm.closest("[data-tp]") ? TP.ed : MT.ed; E.etapas.splice(+rm.dataset.rm, 1); arruma(E); MT.msg = TP.msg = null; return E === TP.ed ? pintaTP() : render(true); }
     const pc = el.closest("[data-pc]"); if (pc) { const k = pc.dataset.pc; MT.cenas.has(k) ? MT.cenas.delete(k) : MT.cenas.add(k); return render(true); }
     if (el.closest("[data-psave]")) return salvaPipe();
     if (el.closest("[data-pq]")) { if (!bloqueado() && confirm(t("pl.enqconfirm", {n: MT.cenas.size, nome: MT.ed.nome}))) enfileiraPipe(); return; }

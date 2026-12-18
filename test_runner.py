@@ -86,6 +86,10 @@ assert "--FeatureExtraction.use_gpu 0" in f and f.count("use_gpu") == 1
 R.run = roda
 D.ajustes_gravar(dict.fromkeys(R.AJUSTES))
 assert R.ajustes() == fabrica
+# atalhos Test e Final do painel de treino: gravam, recusam fora da faixa e voltam à fábrica
+D.ajustes_gravar(dict(it_teste=3000)); assert R.ajustes()['it_teste'] == 3000 and R.ajustes()['it_final'] == 10000
+assert not R.ajuste_ok('it_final', 50) and not R.ajuste_ok('it_teste', '5000')
+D.ajustes_gravar(dict(it_teste=None)); assert R.ajustes() == fabrica
 
 
 # vigia: processo mudo é encerrado; processo que escreve devagar termina; o limite total continua
