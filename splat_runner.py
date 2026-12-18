@@ -36,7 +36,6 @@ COLMAP = CFG["colmap"]
 LFS = Path(CFG["lfs"])
 REPOS = Path(CFG["repos"])
 REPORT_DIR = Path(CFG["relatorio"])
-MAX_PX = 1600          # lado maior das imagens de entrada
 MAX_PHOTOS = 200       # subamostra uniforme acima disso
 VIDEO_FRAMES = 150     # alvo de frames por vídeo
 ITERS = 7000           # treino de teste
@@ -226,12 +225,55 @@ def probe_duration(path):
         return 0.0
 
 
+# ---------------------------------------------------------------- ajustes da tela Settings
+# Valor de fábrica = o comportamento sem o arquivo. O servidor e o runner (outro processo) leem o arquivo na hora de usar.
+AJUSTES = dict(gpu_um=True, sift_gpu=False,  # regras da fila
+               threads=0, vram_mb=int(CFG.get("vram_job_mb") or 6000), vram_espera=False, max_px=1600, cache_ram=True,  # threads 0 = todas
+               vw_controle="solidworks", vw_fov=55, vw_res=100, vw_fundo="black")  # visualizador
+AJUSTES_FAIXA = dict(threads=(0, 256), vram_mb=(0, 200000), max_px=(640, 8192), vw_fov=(20, 100), vw_res=(25, 100))
+AJUSTES_LISTA = dict(vw_fundo=("black", "gray", "white"))
+ajustes_arq = lambda: ROOT / "ajustes.json"  # noqa: E731
+
+
+def ajuste_ok(k, v):
+    if k not in AJUSTES or type(v) is not type(AJUSTES[k]):  # type() e não isinstance(): True não é um número de threads
+        return False
+    if k in AJUSTES_FAIXA:
+        return AJUSTES_FAIXA[k][0] <= v <= AJUSTES_FAIXA[k][1]
+    if k in AJUSTES_LISTA:
+        return v in AJUSTES_LISTA[k]
+    return not isinstance(v, str) or bool(re.fullmatch(r"[a-z0-9_]{1,30}", v))
+
+
+def ajustes_mudados():
+    """Só o que a pessoa mudou. Arquivo estragado ou valor fora da faixa = valor de fábrica."""
+    try:
+        d = ler_json(ajustes_arq(), {})
+    except ValueError:
+        d = {}
+    return {k: v for k, v in d.items() if ajuste_ok(k, v)} if isinstance(d, dict) else {}
+
+
+def ajustes():
+    return AJUSTES | ajustes_mudados()
+
+
+def sift_gpu():
+    """COLMAP da fila vai usar a GPU? Pelo ajuste ou pela receita padrão. ponytail: receita que volta para a CPU com o ajuste ligado ainda conta como GPU."""
+    pr = (padrao() or {}).get("colmap") or {}
+    return ajustes()["sift_gpu"] or any(str(v) == "1" for p in ("extractor", "matcher_flags") for k, v in (pr.get(p) or {}).items() if k.endswith(".use_gpu"))
+
+
+def tem_flag(fl, nome):
+    return any(str(f).split("=")[0] == nome for f in fl)
+
+
 # ---------------------------------------------------------------- prep
 def save_input(im, dst):
-    """Foto -> JPEG de entrada: gira pelo EXIF, lado maior MAX_PX, mantém o EXIF (o COLMAP tira a focal dele)."""
+    """Foto -> JPEG de entrada: gira pelo EXIF, lado maior "max_px" dos ajustes, mantém o EXIF (o COLMAP tira a focal dele)."""
     exif = im.info.get("exif")
     im = ImageOps.exif_transpose(im).convert("RGB")
-    im.thumbnail((MAX_PX, MAX_PX), Image.LANCZOS)
+    im.thumbnail((ajustes()["max_px"],) * 2, Image.LANCZOS)
     kw = {"exif": im.getexif().tobytes()} if exif else {}
     im.save(dst, quality=93, **kw)
 
@@ -285,7 +327,8 @@ def prep(scene):
         for k, s in enumerate(srcs):
             dur = probe_duration(s) or 30
             fps = min(5.0, max(0.3, VIDEO_FRAMES / len(srcs) / dur))
-            vf = f"fps={fps:.3f},scale='if(gt(iw,ih),min({MAX_PX},iw),-2)':'if(gt(iw,ih),-2,min({MAX_PX},ih))'"
+            px = ajustes()["max_px"]
+            vf = f"fps={fps:.3f},scale='if(gt(iw,ih),min({px},iw),-2)':'if(gt(iw,ih),-2,min({px},ih))'"
             run(["ffmpeg", "-nostdin", "-y", "-i", s, "-map", "0:v:0", "-vf", vf, "-q:v", "2",
                  str(inp / f"v{k}_%04d.jpg")], log)
         save_state(scene, frames=len(list(inp.glob("*.jpg"))), video_src=srcs)
@@ -415,11 +458,13 @@ def sfm(scene, retoma=False, pr=None):
         f = 1.2 * max(wh)
         ext[7], ext[9] = "SIMPLE_RADIAL", "1"
         ext += ["--ImageReader.camera_params", f"{f},{wh[0] / 2},{wh[1] / 2},0"]
-    # ponytail: SIFT/matching do COLMAP na GPU derrubou o PC 3x (BSOD 0x116 VIDEO_TDR_FAILURE); default fica CPU,
-    # o preset liga GPU por conta própria ("FeatureExtraction.use_gpu": 1 / "FeatureMatching.use_gpu": 1)
-    ext += flags({"FeatureExtraction.use_gpu": 0} | (pr.get("extractor") or {}))
-    match += flags({"FeatureMatching.use_gpu": 0} | (pr.get("matcher_flags") or {}))
-    mapper += flags(pr.get("mapper"))
+    # ponytail: SIFT/matching do COLMAP na GPU derrubou o PC 3x (BSOD 0x116 VIDEO_TDR_FAILURE); de fábrica fica na CPU.
+    # A pessoa liga a GPU em Settings; o preset decide por cima ("FeatureExtraction.use_gpu" / "FeatureMatching.use_gpu")
+    aj = ajustes()
+    th = lambda g: {f"{g}.num_threads": aj["threads"]} if aj["threads"] else {}  # noqa: E731
+    ext += flags({"FeatureExtraction.use_gpu": int(aj["sift_gpu"])} | th("FeatureExtraction") | (pr.get("extractor") or {}))
+    match += flags({"FeatureMatching.use_gpu": int(aj["sift_gpu"])} | th("FeatureMatching") | (pr.get("matcher_flags") or {}))
+    mapper += flags(th("Mapper") | (pr.get("mapper") or {}))
     if retoma:  # features e rig já estão no db.db; o matcher pula os pares já casados
         steps = [s for s in steps if s[0] not in ("features", "rig")]
     for step, cmd in steps:
@@ -444,7 +489,7 @@ def sfm(scene, retoma=False, pr=None):
     if ds.exists():
         shutil.rmtree(ds)
     if run([COLMAP, "image_undistorter", "--image_path", inp, "--input_path", best,
-            "--output_path", ds, "--output_type", "COLMAP"], log) != 0:
+            "--output_path", ds, "--output_type", "COLMAP"] + (["--num_threads", aj["threads"]] if aj["threads"] else []), log) != 0:
         save_state(scene, sfm_status="fail", sfm_error="undistorter falhou", sfm_s=int(time.time() - t0))
         return
     (ds / "sparse" / "0").mkdir(parents=True, exist_ok=True)
@@ -488,25 +533,30 @@ def train(scene, pr=None):
     if out.exists():
         shutil.rmtree(out)
     log = d / "train.log"
-    t0 = time.time()
+    t0, aj, trava = time.time(), ajustes(), True
     try:
         gpu_lock().mkdir()  # ponytail: trava sem dono; se o processo cair, apagar a pasta à mão
     except FileExistsError:
-        print("  GPU travada por outro treino:", gpu_lock())
-        return
+        if aj["gpu_um"]:
+            print("  GPU travada por outro treino:", gpu_lock())
+            return
+        trava = False  # a pessoa deixou dois treinos juntos: a trava é do outro, este não a remove
     try:
         if not LFS.exists():  # máquina sem LichtFeld (Mac, GPU sem CUDA): mesma entrada e saída, sem as flags do LichtFeld
             if pr.get("flags"):
                 print("  sem LichtFeld: o Brush treina sem estas opções da receita:", " ".join(map(str, pr["flags"])))
             lim = int(6 * 3600 * max(1, iters / ITERS))
-            rc = run([brush(), scene.get("dataset") or d / "dataset", "--total-steps", iters, "--max-resolution", MAX_PX, "--eval-split-every", 8,
+            rc = run([brush(), scene.get("dataset") or d / "dataset", "--total-steps", iters, "--max-resolution", aj["max_px"], "--eval-split-every", 8,
                       "--export-path", out, "--export-name", "splat.ply", "--export-every", iters], log, timeout=lim)
         else:
+            fl = list(pr.get("flags") or [])  # o que a receita diz vale por cima dos ajustes
+            geral = ([] if tem_flag(fl, "--max-width") else ["--max-width", aj["max_px"]]) + ([] if aj["cache_ram"] or tem_flag(fl, "--no-cpu-cache") else ["--no-cpu-cache"])
             rc = run_vigiado([LFS, "--headless", "-d", scene.get("dataset") or d / "dataset", "-o", out, "-i", iters, "--eval",
-                      "--export", "ply", "--max-width", MAX_PX, "--log-file", d / "lfs_internal.log"] + list(pr.get("flags") or []),
+                      "--export", "ply", *geral, "--log-file", d / "lfs_internal.log"] + fl,
                      log, [log, d / "lfs_internal.log"], timeout=int(2 * 3600 * max(1, iters / ITERS)))
     finally:
-        gpu_lock().rmdir()
+        if trava:
+            gpu_lock().rmdir()
     plys = sorted(out.rglob("*.ply"), key=lambda p: p.stat().st_mtime)
     txt = log.read_text(encoding="utf8", errors="replace") + (d / "lfs_internal.log").read_text(encoding="utf8", errors="replace") \
         if (d / "lfs_internal.log").exists() else log.read_text(encoding="utf8", errors="replace")
@@ -564,7 +614,7 @@ def lichtfeld(scene):
 def espera_gpu(d):
     """Uma GPU de 8 GB, um treino por vez. train.log criado = o painel não começa outro LichtFeld; aqui espera o que já roda."""
     (d / "train.log").touch()
-    while True:
+    while ajustes()["gpu_um"]:
         try:
             fila = ler_json(ROOT / "fila.json", [])
         except ValueError:
@@ -742,7 +792,7 @@ figure{{margin:10px 0 0}} figure img{{max-width:100%;border-radius:4px}} figcapt
 .tag.reprovado{{color:var(--fail)}} .tag.apto{{color:var(--ok)}} .tag.fraco{{color:var(--pend)}} code{{font-size:12px;word-break:break-all}}
 </style></head><body><h1>{G["title"]}</h1>
 <p class="mut">LichtFeld Studio 0.5.4 · COLMAP 4.2.1 · RTX 4060 8 GB · {len(G["scenes"])} cenas · {ok} treinadas · atualizado {time.strftime('%Y-%m-%d %H:%M')}</p>
-<p class="mut">Pipeline: entrada redimensionada a {MAX_PX} px → COLMAP (exaustivo para fotos, sequencial para vídeo) → undistort → LichtFeld headless {ITERS} iterações com avaliação. Arquivos de trabalho em <code>{ROOT}\\&lt;cena&gt;</code>.</p>
+<p class="mut">Pipeline: entrada redimensionada a {ajustes()['max_px']} px → COLMAP (exaustivo para fotos, sequencial para vídeo) → undistort → LichtFeld headless {ITERS} iterações com avaliação. Arquivos de trabalho em <code>{ROOT}\\&lt;cena&gt;</code>.</p>
 <table><tr><th>cena</th><th>veredito</th><th>tipo</th><th>registradas</th><th>pontos</th><th>erro px</th><th>COLMAP</th><th>treino</th><th>PSNR</th><th>erro</th></tr>{''.join(rows)}</table>
 {''.join(cards)}</body></html>"""
     (REPORT_DIR / G["page"]).write_text(page, encoding="utf8")

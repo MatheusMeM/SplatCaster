@@ -1,7 +1,7 @@
 """MCP server of SplatCaster: POST /mcp on the app's own port, JSON-RPC over Streamable HTTP, JSON responses, no SSE.
 Speaks the stateless 2026-07-28 revision (server/discover, MCP-Protocol-Version/Mcp-Method/Mcp-Name headers) and the
-initialize-based 2025 revisions. Tools only. Every job goes through the app's queue, so its rules hold (one GPU job at a
-time, COLMAP on the CPU). There is no tool to delete or install anything.
+initialize-based 2025 revisions. Tools only. Every job goes through the app's queue, so its rules hold (by default one GPU
+job at a time, COLMAP on the CPU). There is no tool to delete or install anything.
 """
 import base64
 import json
@@ -15,7 +15,7 @@ ATUAL = "2026-07-28"
 VERSOES = [ATUAL, "2025-11-25", "2025-06-18", "2025-03-26"]
 INFO = dict(name="splatcaster", title="SplatCaster", version="1.0")
 INSTRUCOES = ("SplatCaster runs COLMAP and LichtFeld Studio jobs on this PC through a queue. Read the queue before adding jobs. "
-              "The server starts one GPU job at a time; adding a job never starts it out of turn.")
+              "By default the server starts one GPU job at a time; adding a job never starts it out of turn.")
 LOG = R.ROOT / "agentes.jsonl"
 _cliente = ["?"]  # 2025: clientInfo vem só no initialize. ponytail: um valor global, basta para um PC com poucos agentes
 _lock = threading.Lock()

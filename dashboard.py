@@ -709,6 +709,23 @@ def fila_pausar(on):
     return dict(pausada=pausa_arq().exists())
 
 
+def ajustes_json():
+    return dict(valores=R.ajustes(), mudados=R.ajustes_mudados(), fabrica=R.AJUSTES, faixas=R.AJUSTES_FAIXA, cpu=os.cpu_count() or 1)
+
+
+def ajustes_gravar(d):
+    """{chave: valor}; null volta ao valor de fábrica. O arquivo guarda só o que difere da fábrica."""
+    if not isinstance(d, dict):
+        raise ValueError("ajustes: esperava um objeto")
+    for k, v in d.items():
+        if k not in R.AJUSTES or (v is not None and not R.ajuste_ok(k, v)):
+            raise ValueError(f"ajuste inválido: {str(k)[:40]} = {str(v)[:40]}")
+    with _lock_fila:  # a fila não lê a regra no meio da troca
+        novo = {k: v for k, v in (R.ajustes_mudados() | d).items() if v is not None and v != R.AJUSTES[k]}
+        R.gravar_json(R.ajustes_arq(), novo)
+    return ajustes_json()
+
+
 def job_por_cena():
     """(grupo, cena) -> jobs ativos da cena, o que roda primeiro. Uma cena pode ter COLMAP e LichtFeld encadeados."""
     out, pos = {}, dict.fromkeys(ETAPAS, 0)
@@ -806,7 +823,7 @@ def processos():  # ponytail: PowerShell leva ~1 s; fila e controle dividem uma 
 
 def gpu_ocupada(procs, nossos):
     """LichtFeld fora da fila (o lote antigo, a GUI aberta): a GPU de 8 GB aguenta um treino por vez.
-    ponytail: COLMAP é só CPU (use_gpu 0), então a fila de COLMAP não espera COLMAP de fora."""
+    ponytail: COLMAP de fora da fila não conta; de fábrica ele é só CPU."""
     pai = {p["pid"]: p["ppid"] for p in procs}
 
     def nosso(pid):
@@ -830,7 +847,6 @@ def gpu_ocupada(procs, nossos):
 
 
 # ---------------------------------------------------------------- aviso de VRAM antes do próximo treino
-VRAM_JOB_MB = int(R.CFG.get("vram_job_mb") or 6000)  # assumindo ~6 GB para um treino LichtFeld de 7k (config "vram_job_mb")
 VRAM_SISTEMA = {"dwm", "csrss", "system", "idle", "explorer", "searchhost", "startmenuexperiencehost", "shellexperiencehost", "textinputhost"}
 PS_VRAM = ("(Get-Counter '\\GPU Process Memory(*)\\Dedicated Usage' -ErrorAction SilentlyContinue).CounterSamples | "
            "Where-Object CookedValue -gt 50MB | ForEach-Object { if ($_.InstanceName -match 'pid_(\\d+)_') { $i = [int]$matches[1]; "
@@ -858,7 +874,7 @@ def vram_apps():
 
 
 def aviso_vram(gpu, apps, precisa_mb, nossos=()):
-    """None ou {livre_mb, precisa_mb, apps}: a VRAM livre não cabe o próximo treino. Só avisa; a fila não espera por isso."""
+    """None ou {livre_mb, precisa_mb, apps}: a VRAM livre não cabe o próximo treino. Aqui só avisa; a fila espera se "vram_espera" estiver ligado."""
     if not gpu or not gpu.get("mem_total_mb"):
         return None
     livre = gpu["mem_total_mb"] - gpu["mem_mb"]
@@ -876,7 +892,7 @@ def aviso_vram_fila(gpu):
     if any(j["status"] == "rodando" and j["etapa"] in ("lichtfeld", "teste") for j in jobs):
         return None
     prox = next((j for j in sorted(jobs, key=ordem) if j["status"] == "na_fila" and j["etapa"] in ("lichtfeld", "teste")), None)
-    a = prox and aviso_vram(gpu, vram_apps, VRAM_JOB_MB, {j.get("pid") for j in jobs})
+    a = prox and aviso_vram(gpu, vram_apps, R.ajustes()["vram_mb"], {j.get("pid") for j in jobs})
     return a and a | dict(g=prox["g"], n=prox["n"], etapa=prox["etapa"], preset=prox.get("preset"))
 
 
@@ -1026,15 +1042,23 @@ def fila_passo():
         sem = motores.faltando() if any(j["status"] == "na_fila" for j in jobs) else []
         sem = sem and "falta instalar ou apontar: " + "; ".join(motores.PORQUE[k] for k in sem)
         nossos = {j["pid"] for j in jobs if j["status"] == "rodando"}
+        aj, sift = R.ajustes(), R.sift_gpu()
         for etapa in ETAPAS:
             if any(j["status"] == "rodando" and j["etapa"] == etapa for j in jobs):
                 continue
-            usa_gpu = etapa in ("lichtfeld", "teste") and any(j["status"] == "na_fila" and j["etapa"] == etapa for j in jobs)
-            gpu = gpu_ocupada(procs(), nossos) if usa_gpu else None
-            if usa_gpu and not gpu and R.gpu_lock().exists():  # trava comum com as threads de treino (mkdir no início, rmdir no fim)
-                gpu = "GPU travada por outro treino (.gpu_lock)"
-            if etapa == "lichtfeld" and not gpu:
-                gpu = treino_de_teste(jobs)
+            usa_gpu = (etapa in ("lichtfeld", "teste") or sift) and any(j["status"] == "na_fila" and j["etapa"] == etapa for j in jobs)
+            gpu = None
+            if usa_gpu and aj["gpu_um"]:
+                gpu = gpu_ocupada(procs(), nossos)
+                if not gpu and R.gpu_lock().exists():  # trava comum com as threads de treino (mkdir no início, rmdir no fim)
+                    gpu = "GPU travada por outro treino (.gpu_lock)"
+                if not gpu and etapa == "lichtfeld":
+                    gpu = treino_de_teste(jobs)
+                # SIFT na GPU: o COLMAP também é trabalho de GPU. A marca no job vale se a pessoa voltar para a CPU com ele rodando
+                if not gpu and any(j["status"] == "rodando" and (sift or j.get("sift_gpu")) for j in jobs):
+                    gpu = "GPU ocupada por outro trabalho da fila"
+            if usa_gpu and not gpu and aj["vram_espera"] and aviso_vram(plano.agora().get("gpu"), (), aj["vram_mb"]):
+                gpu = "esperando VRAM livre"
             for prox in [j for j in jobs if j["status"] == "na_fila" and j["etapa"] == etapa]:
                 st = R.state(scene(prox["g"], prox["n"]))
                 motivo = sem or gpu
@@ -1060,6 +1084,7 @@ def fila_passo():
                     mudou |= prox.get("espera") != motivo
                     prox["espera"] = motivo
                     continue
+                prox["sift_gpu"] = sift
                 iniciar(prox)
                 nossos.add(prox["pid"])
                 fila_gravar(jobs)  # ocupada() lê o arquivo: a próxima faixa deste passo já vê a cena ocupada
@@ -1399,7 +1424,7 @@ def controle():
     hist = [j for j in jobs if j["status"] not in ("na_fila", "rodando")][-12:][::-1]
     return dict(agora=agora, faixas=faixas, fim=max((i["fim"] for i in todos), default=None),
                 ultimo=max(todos, key=lambda i: i["fim"], default=None), historico=hist,
-                tipico=dict(treino=round(tip[0])), cenas=scenes_json(), pausada=pausa_arq().exists())
+                tipico=dict(treino=round(tip[0])), cenas=scenes_json(), pausada=pausa_arq().exists(), ajustes=R.ajustes())
 
 
 def sparse_txt(d):
@@ -1635,6 +1660,8 @@ class H(SimpleHTTPRequestHandler):
                 return self.send_json(dict(jobs=fila_ler()))
             if u.path == "/api/controle":
                 return self.send_json(controle())
+            if u.path == "/api/ajustes":
+                return self.send_json(ajustes_json())
             if u.path == "/api/tags":
                 return self.send_json(tags_ler())
             if u.path == "/api/presets":
@@ -1762,6 +1789,8 @@ class H(SimpleHTTPRequestHandler):
                 return self.send_json(saber.paper_apagar(q["id"]))
             if u.path == "/api/fila/ordem":
                 return self.send_json(fila_ordem(json.loads(body or b"{}").get("ids") or []))
+            if u.path == "/api/ajustes":
+                return self.send_json(ajustes_gravar(json.loads(body or b"{}")))
             if u.path == "/api/fila/pausa":
                 return self.send_json(fila_pausar(q.get("on") == "1"))
             if u.path == "/api/fila/cancelar":

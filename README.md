@@ -8,13 +8,13 @@ The server listens only on `127.0.0.1`. There are no accounts and no cloud servi
 ## What it does
 
 - **Projects**: every capture with its state (running, failed, ready), best PSNR and last change. Rows or cards, filters, sort, search, and colour tags.
-- **Queue**: one GPU job at a time. A timeline, the running job with live progress and log, up next, and history.
+- **Queue**: one GPU job at a time by default. A timeline, the running job with live progress and log, up next, and history.
 - **Methods**: the COLMAP and LichtFeld pipeline and the presets (feature extractor, matcher, mapper, training iterations and flags).
 - **Knowledge**: best result, study progress from `estado.md` files, and the Markdown documents of your study folders.
 - **Settings**: interface language. English is built in. Brazilian Portuguese ships as `web/locales/pt-BR.json`.
 - Detail pages: project, splat viewer (orbit, pan, zoom), media, plan, control and preset tests.
 
-The server enforces three rules: one GPU job at a time, COLMAP SIFT runs on the CPU, and training waits for the poses of the same project.
+The queue has three rules: one GPU job at a time, COLMAP SIFT runs on the CPU, and training waits for the poses of the same project. You can change the first two in **Settings**, which also has the CPU threads, the VRAM limit, the image size and the viewport options. The values are in `<root>/ajustes.json`; without that file, the defaults apply.
 
 ## Install the app
 
@@ -65,7 +65,7 @@ python -m pip install -r requirements.txt pystray
    | `estudos` | Root of your study folders (optional) |
    | `midias` | Extra media folders (optional) |
    | `tags` | Tag file (optional, default `<root>/tags.json`) |
-   | `vram_job_mb` | VRAM a training job needs, for the warning (optional, default 6000) |
+   | `vram_job_mb` | Default of the free VRAM limit in Settings (optional, default 6000) |
    | `licoes`, `papers` | Lesson and paper lists (optional, default `<root>/licoes.json`, `<root>/papers.json`) |
    | `papers_busca` | arXiv query for "Find new" (optional, default `abs:"gaussian splatting"`) |
    | `scripts` | Other methods the queue can run, such as Any4D or 4DGS (optional). Each entry has `passos` (commands, run in order; `{input}` = the scene photos, `{dataset}` = its COLMAP, `{saida}` = the run folder), `cwd`, `gpu` (numbers of the steps that use the GPU), `precisa_colmap` and `resultado` (`{"ply": ...}` or `{"html": ...}`, relative to the run folder). A preset with `"script": "<name>"` runs it. Presets name a script only: the commands stay in this file, because the panel can save presets over the network. |
@@ -111,8 +111,8 @@ Copy `web/locales/en.json` to `web/locales/xx.json`, translate the values, and a
 
 - Drag a waiting job (or use the arrows on a phone) to change the order. The order is saved in `fila.json` and the queue loop follows it.
 - **Pause queue** stops new jobs from starting. Running jobs finish. The pause is the file `<root>/fila.pausa`, so it survives a restart.
-- Before the next GPU job starts, the app compares free VRAM with `vram_job_mb` and names the programs that hold VRAM (Windows GPU counters; `nvidia-smi` shows N/A per process under WDDM). This is a warning only. The queue does not wait for it.
-- One GPU job runs at a time. There is no temperature limit.
+- Before the next GPU job starts, the app compares free VRAM with `vram_job_mb` and names the programs that hold VRAM (Windows GPU counters; `nvidia-smi` shows N/A per process under WDDM). By default this is a warning only. Settings has an option that makes the queue wait for free VRAM.
+- By default, one GPU job runs at a time. There is no temperature limit.
 
 ## Knowledge
 
