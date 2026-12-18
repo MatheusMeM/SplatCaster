@@ -34,6 +34,60 @@ R.save_state(sc, train_status="ok")
 D.concluir(j)
 assert j["status"] == "ok" and j["psnr"] == 30.0, j
 
+# receita padrão: sem preset marcado vale o baseline, como a tela mostra (18/12: editar o baseline não mudava o treino)
+base, outro = dict(nome="baseline", lfs=dict(iters=1234, flags=["--sh-degree", "2"])), dict(nome="x", lfs=dict(iters=99))
+R.PRESETS.parent.mkdir(parents=True, exist_ok=True)
+D.salvar_presets([outro, base])
+cmds, vigia = [], R.run_vigiado
+R.LFS, R.run_vigiado = Path(sys.executable), lambda cmd, *a, **k: cmds.append(list(map(str, cmd))) or 1
+R.save_state(sc, sfm_status="ok", train_status=None)
+(TMP / "c" / "train.log").touch()
+R.train(sc)
+assert cmds[0][cmds[0].index("-i") + 1] == "1234" and cmds[0][-2:] == ["--sh-degree", "2"], cmds
+D.salvar_presets([outro | dict(padrao=True), base])
+assert R.padrao()["nome"] == "x"
+# ajustes da tela Settings no comando de verdade; o que a receita diz vale por cima
+def treina(lfs, **aj):
+    D.ajustes_gravar(dict.fromkeys(R.AJUSTES) | aj)
+    R.save_state(sc, sfm_status="ok", train_status=None)
+    R.train(sc, pr=lfs)
+    return cmds[-1]
+fabrica = dict(R.AJUSTES)
+c = treina({})
+assert c[c.index("--max-width") + 1] == "1600" and "--no-cpu-cache" not in c, c
+c = treina({}, max_px=2400, cache_ram=False)
+assert c[c.index("--max-width") + 1] == "2400" and c.count("--no-cpu-cache") == 1, c
+c = treina(dict(flags=["--max-width", "900", "--no-cpu-cache"]), max_px=2400, cache_ram=False)
+assert c.count("--max-width") == 1 and c[c.index("--max-width") + 1] == "900" and c.count("--no-cpu-cache") == 1, c
+R.gpu_lock().mkdir()  # outro treino tem a GPU
+n = len(cmds)
+treina({})
+assert len(cmds) == n and R.gpu_lock().exists()
+treina({}, gpu_um=False)
+assert len(cmds) == n + 1 and R.gpu_lock().exists()  # treina junto e não solta a trava do outro
+R.gpu_lock().rmdir()
+R.run_vigiado = vigia
+
+def colmap(pr, **aj):
+    D.ajustes_gravar(dict.fromkeys(R.AJUSTES) | aj)
+    vistos = []
+    R.run = lambda cmd, *a, **k: vistos.append(" ".join(map(str, cmd[1:]))) or 0
+    R.save_state(sc, sfm_status=None, frames=9)
+    R.sfm(sc | dict(kind="video"), pr=pr)
+    return vistos
+roda = R.run
+f, m, mp = colmap({})
+assert "--FeatureExtraction.use_gpu 0" in f and "--FeatureMatching.use_gpu 0" in m and "num_threads" not in f + m + mp
+f, m, mp = colmap({}, sift_gpu=True, threads=4)  # image_undistorter também aceita --num_threads (conferido no -h do COLMAP 4)
+assert "--FeatureExtraction.use_gpu 1" in f and "--FeatureMatching.use_gpu 1" in m
+assert "--FeatureExtraction.num_threads 4" in f and "--FeatureMatching.num_threads 4" in m and "--Mapper.num_threads 4" in mp
+f, m, mp = colmap(dict(extractor={"FeatureExtraction.use_gpu": 0}), sift_gpu=True)
+assert "--FeatureExtraction.use_gpu 0" in f and f.count("use_gpu") == 1
+R.run = roda
+D.ajustes_gravar(dict.fromkeys(R.AJUSTES))
+assert R.ajustes() == fabrica
+
+
 # vigia: processo mudo é encerrado; processo que escreve devagar termina; o limite total continua
 log = TMP / "t.log"
 t = time.time()

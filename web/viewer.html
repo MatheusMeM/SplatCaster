@@ -11,7 +11,7 @@ html,body{height:100%;overflow:hidden;font-size:13px}
 .hud{position:fixed;top:14px;left:14px;display:flex;gap:6px;flex-wrap:wrap;z-index:2}
 .hud a,.hud span{font:500 12px/1 var(--mono);background:rgba(0,0,0,.8);border:1px solid var(--l30);border-radius:9999px;padding:8px 12px;color:var(--label);text-decoration:none;cursor:pointer;transition:all .15s var(--ease)}
 .hud a:hover{color:var(--fg);border-color:var(--fg)}
-.hud a.on{color:var(--pri);border-color:rgba(168,224,94,.55);background:rgba(168,224,94,.1)}
+.hud a.on{color:var(--pri);border-color:rgba(168,224,94,.55);background:rgba(20,28,10,.85)}
 #panel{position:fixed;top:0;right:0;bottom:96px;width:var(--pw);background:var(--panelbg);border-left:1px solid var(--l18);padding:20px;overflow-y:auto;overflow-x:hidden}
 #panel>*{max-width:100%}
 #panel h2{font:500 22px/1.1 var(--display);letter-spacing:-.02em;margin:0 0 6px;overflow-wrap:anywhere}
@@ -194,6 +194,12 @@ $("bRepair").onclick = async () => { // o mesmo arquivo do visualizador, aberto 
 const vq = ver ? `&v=${encodeURIComponent(ver.id)}` : ""; // câmeras e fotos da versão aberta (runs treinados em outro COLMAP)
 const api = await (await fetch(`/api/sparse?g=${g}&n=${n}${vq}`)).json();
 if (api.error) { msg(T("vw.nocolmap")); throw 0; }
+// Settings > Viewport
+const AJ = (await (await fetch("/api/ajustes")).json()).valores;
+const gravaAj = d => fetch("/api/ajustes", { method: "POST", headers: { "X-Painel": "1" }, body: JSON.stringify(d) }).catch(() => {});
+const FUNDO = { black: "#000000", gray: "#2b2b2b", white: "#ffffff" }[AJ.vw_fundo];
+$("view").style.background = FUNDO;
+if (AJ.vw_res < 100) Object.defineProperty(window, "devicePixelRatio", { value: devicePixelRatio * AJ.vw_res / 100, configurable: true }); // os dois renderizadores (three e gs3d) leem daqui
 const cams = api.cams.map(c => ({ ...c, C: V(c.c), Rt: V(c.r), D: V(c.d), F: V(c.f) }));
 const q = img => `g=${g}&n=${n}${vq}&img=${encodeURIComponent(img)}`;
 
@@ -263,7 +269,7 @@ const selLine = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.Lin
 overlay.add(selLine);
 
 // visão geral: atrás e acima das câmeras, olhando para onde elas olham
-const home = { pos: center.clone().addScaledVector(fwd, -R * 2.4).addScaledVector(up, R * 1.3), tgt: center.clone(), fov: 55 };
+const home = { pos: center.clone().addScaledVector(fwd, -R * 2.4).addScaledVector(up, R * 1.3), tgt: center.clone(), fov: AJ.vw_fov };
 
 // nuvem COLMAP (no modo splat fica fora da cena e só serve para o clique do meio achar o pivô)
 const kpos = new Float32Array(kept.length * 3), kcol = new Float32Array(kept.length * 3);
@@ -294,14 +300,14 @@ function useScheme(name) {
   detach?.(); detach = attach(el, ctl, () => cancelAnimationFrame(anim)); // mexer na câmera interrompe o voo até a foto
   $("keys").innerHTML = SCHEMES.schemes[name].bindings.map(b =>
     `<li>${b.mods ? b.mods + " + " : ""}${b.in} → ${b.do}${b.arg !== undefined ? " " + JSON.stringify(b.arg) : ""}</li>`).join("");
-  try { localStorage.setItem("viewerScheme", name); } catch {}
   return name;
 }
 const sel = $("scheme");
 for (const [k, s] of Object.entries(SCHEMES.schemes)) sel.add(new Option(s.label.split(" (")[0], k));
-let saved = null; try { saved = localStorage.getItem("viewerScheme"); } catch {}
-sel.value = useScheme(saved || SCHEMES.default);
-sel.onchange = () => useScheme(sel.value);
+let antigo = null; try { antigo = localStorage.getItem("viewerScheme"); localStorage.removeItem("viewerScheme"); } catch {} // até aqui a escolha ficava no navegador
+if (antigo && SCHEMES.schemes[antigo] && antigo !== AJ.vw_controle) gravaAj({ vw_controle: AJ.vw_controle = antigo });
+sel.value = useScheme(AJ.vw_controle);
+sel.onchange = () => gravaAj({ vw_controle: useScheme(sel.value) });
 const marker = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), new THREE.MeshBasicMaterial({ color: 0xa8e05e }));
 overlay.add(marker);
 const sync = () => {
@@ -336,7 +342,7 @@ if (mode === "splat") {
 } else {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(devicePixelRatio); el.appendChild(renderer.domElement);
-  const scene = new THREE.Scene(); scene.background = new THREE.Color(0x000000); scene.add(overlay, points);
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(FUNDO); scene.add(overlay, points);
   $("psize").oninput = e => pmat.size = +e.target.value;
   $("cMono").onchange = e => { pmat.vertexColors = !e.target.checked; pmat.color.set(e.target.checked ? 0xb7aed9 : 0xffffff); pmat.needsUpdate = true; };
   const resize = () => renderer.setSize(el.clientWidth, el.clientHeight);

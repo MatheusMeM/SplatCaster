@@ -1,6 +1,6 @@
 {
  "id": "colmap", "nome": "COLMAP", "etapa": "poses", "entrada": "fotos", "saida": "poses", "nativo": "colmap",
- "descricao": "Poses de câmera por structure-from-motion. SIFT na CPU, matching exaustivo (fotos) ou sequencial (vídeo).",
+ "descricao": "Poses de câmera por structure-from-motion. SIFT na CPU de fábrica (Ajustes), matching exaustivo (fotos) ou sequencial (vídeo).",
  "paper": {"titulo": "Structure-from-Motion Revisited", "autores": "Schönberger, Frahm", "ano": 2016, "url": "https://openaccess.thecvf.com/content_cvpr_2016/html/Schonberger_Structure-From-Motion_Revisited_CVPR_2016_paper.html"},
  "repo": "https://github.com/colmap/colmap", "licenca": "BSD-3-Clause", "comercial": true, "gpu": false, "tamanho_mb": 450, "disco_mb": 1500,
  "instalar": [

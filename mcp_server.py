@@ -1,7 +1,7 @@
 """MCP server of SplatCaster: POST /mcp on the app's own port, JSON-RPC over Streamable HTTP, JSON responses, no SSE.
 Speaks the stateless 2026-07-28 revision (server/discover, MCP-Protocol-Version/Mcp-Method/Mcp-Name headers) and the
-initialize-based 2025 revisions. Tools only. Every job goes through the app's queue, so its rules hold (one GPU job at a
-time, COLMAP on the CPU). There is no tool to delete or install anything.
+initialize-based 2025 revisions. Tools only. Every job goes through the app's queue, so its rules hold (by default one GPU
+job at a time, COLMAP on the CPU). There is no tool to delete or install anything.
 """
 import base64
 import json
@@ -15,7 +15,7 @@ ATUAL = "2026-07-28"
 VERSOES = [ATUAL, "2025-11-25", "2025-06-18", "2025-03-26"]
 INFO = dict(name="splatcaster", title="SplatCaster", version="1.0")
 INSTRUCOES = ("SplatCaster runs COLMAP and LichtFeld Studio jobs on this PC through a queue. Read the queue before adding jobs. "
-              "The server starts one GPU job at a time; adding a job never starts it out of turn.")
+              "By default the server starts one GPU job at a time; adding a job never starts it out of turn.")
 LOG = R.ROOT / "agentes.jsonl"
 _cliente = ["?"]  # 2025: clientInfo vem só no initialize. ponytail: um valor global, basta para um PC com poucos agentes
 _lock = threading.Lock()
@@ -82,7 +82,7 @@ FERRAMENTAS = [  # (nome, título, descrição, schema, função, tipo) tipo: re
      lambda D, a: D.salvar_pipeline(a), "run"),
     ("list_tags", "List tags", "Tags and which projects carry them.", S(), lambda D, a: D.tags_ler(), "read"),
     ("enqueue", "Add a job to the queue",
-     "Queue COLMAP (poses, CPU), LichtFeld (training, GPU) or a preset test. The queue starts it when its turn and the GPU come. "
+     "Queue COLMAP (poses, CPU by default), LichtFeld (training, GPU) or a preset test. The queue starts it when its turn and the GPU come. "
      "When it runs, COLMAP replaces the scene's poses and LichtFeld replaces its splat; a preset test writes to its own folder.",
      S(**GN, stage=STR("colmap, lichtfeld or teste", enum=["colmap", "lichtfeld", "teste"]), preset=STR("Preset name, for stage teste", opcional=True)),
      lambda D, a: D.enfileirar(a["group"], a["name"], a["stage"], a.get("preset")), "run"),

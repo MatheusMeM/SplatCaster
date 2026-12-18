@@ -215,7 +215,7 @@
 
   const gpuBox = (g = A?.gpu) => g ? `<div class="gpu"><div><span class="lbl">GPU</span><b>${g.uso}%</b></div><div><span class="lbl">VRAM</span><b>${fmt(g.mem_mb / 1024, 1)}</b></div><div><span class="lbl">${t("temp")}</span><b>${g.temp}°</b></div></div>` : "";
   // the server writes the reason of a wait in Portuguese; the known ones are translated, any other shows as it came
-  const ESPERA = [["fila pausada", "q.w_paused"], ["GPU travada", "q.w_lock"], ["esperando o COLMAP", "q.w_colmap"], ["aguardando download", "q.w_onnx"], ["esperando a cena", "q.w_busy"]];
+  const ESPERA = [["fila pausada", "q.w_paused"], ["GPU travada", "q.w_lock"], ["esperando o COLMAP", "q.w_colmap"], ["aguardando download", "q.w_onnx"], ["GPU ocupada", "q.w_gpu"], ["esperando VRAM", "q.w_vram"], ["esperando a cena", "q.w_busy"]];
   const espera = x => { const k = ESPERA.find(e => x.startsWith(e[0])); return k ? t(k[1]) : esc(x); };
   const ehref = i => i.etapa === "teste" ? `#methods?g=${encodeURIComponent(i.g)}&n=${encodeURIComponent(i.n)}` : href({group: i.g, name: i.n});  // a test is compared in Methods
 
@@ -258,11 +258,12 @@
     const hist = `<div class="card"><span class="lbl">${t("q.history")}</span>${H.map(h => h[1]).join("") || `<div class="sub" style="margin-top:10px">${t("q.nohistory")}</div>`}</div>`;
     // training that another window started: the queue waits for the GPU
     const fora = (A?.procs || []).filter(p => !R.some(i => i.pid === p.pid));
-    const foraH = fora.length ? `<div class="card"><span class="lbl">${t("q.outside")}</span><div class="sub" style="margin-top:8px;font-size:13px">${t("q.outsidetxt")}</div>${fora.map(p => `<div class="hq"><span class="dot r"></span><div class="nm"><b>${esc(p.nome)}</b><small>PID ${p.pid} · ${rel(Date.parse(p.desde) / 1000)}</small><small class="cmd">${esc(p.cmd)}</small></div></div>`).join("")}</div>` : "";
-    const regras = `<div class="card"><span class="lbl">${t("q.rules")}</span>
-      ${["rule.gpu", "rule.colmap", "rule.order"].map(r => `<div class="rg"><span>${t(r)}</span><span class="pill">${t("rule.always")}</span></div>`).join("")}</div>`;
+    const foraH = fora.length ? `<div class="card"><span class="lbl">${t("q.outside")}</span><div class="sub" style="margin-top:8px;font-size:13px">${t("q.outsidetxt")}</div>${fora.map(p => `<div class="hq"><span class="dot r"></span><div class="nm"><b>${esc(p.nome)}</b><small>PID ${p.pid} · ${rel(Date.parse(p.desde) / 1000)}</small><small class="cmd">${esc(p.cmd)}</small></div><button class="b sm g err" data-encerra="${p.pid}" data-nome="${esc(p.nome)}">${t("q.stop")}</button></div>`).join("")}</div>` : "";
+    const g = C.ajustes || {};
+    const regras = `<div class="card rgs"><div class="kv"><span class="lbl">${t("q.rules")}</span><a class="lnk" href="#settings?s=rules">${t("q.editrules")}</a></div><dl>
+      ${[["rule.gpu", g.gpu_um === false ? "rule.two" : "rule.one"], ["rule.sift", g.sift_gpu ? "rule.ongpu" : "rule.oncpu"], ["rule.order", "rule.always"]].map(([a, b]) => `<div><dt>${t(a)}</dt><dd>${t(b)}</dd></div>`).join("")}</dl></div>`;
     return `<div class="hd"><div><span class="lbl">${T.length ? t("q.summary", {run: R.length, wait: W.length, end: hm(C.fim)}) : t("q.idle")}</span><h1>${t("nav.queue")}</h1></div><div class="r"><button class="b${C.pausada ? " p" : ""}" data-pausa="${C.pausada ? 0 : 1}">${t(C.pausada ? "q.resume" : "q.pause")}</button></div></div>
-      ${tl}<div class="fq"><div style="display:flex;flex-direction:column;gap:14px"><div class="tel">${gpuBox()}</div>${run}${foraH}</div>${prox}</div><div class="fq">${hist}${regras}</div>`;
+      ${tl}<div class="fq"><div style="display:flex;flex-direction:column;gap:14px"><div class="tel">${gpuBox()}</div>${run}${foraH}</div>${prox}</div><div class="fq h">${hist}${regras}</div>`;
   }
 
   // ---- Methods: pipelines (each preset as a chain), plugin catalog, chain editor
@@ -741,10 +742,47 @@
       <div class="sub" style="margin-top:8px">${t("m.tools", {n: MD.tools.length})}</div></div>`;
   }
 
-  // ---- Settings
+  // ---- Settings. Every control saves at once; the server keeps the values in ajustes.json, and the queue and the trainer read them there
+  let AJ = null, AJm = null, AJantes = null;  // answer of /api/ajustes, message, values before "Restore defaults"
+  async function salvaAj(d, foco, undo) {
+    try { AJ = await P.api("/api/ajustes", JSON.stringify(d)); AJm = {ok: true, txt: t("aj.saved")}; AJantes = undo || null; }
+    catch (x) { AJm = {ok: false, txt: t("aj.notsaved", {e: x.message})}; }
+    render(true); foco && $(foco)?.focus({preventScroll: true});
+  }
+  function painelAj() {
+    if (!AJ || AJ.erro) return `<div class="card">${t(AJ ? "aj.noload" : "loading")}${AJ ? ` <button class="b sm" data-ajload>${t("aj.retry")}</button>` : ""}</div>`;
+    const v = AJ.valores, gpu = A?.gpu, G = x => fmt(x / 1024, 1);
+    const linha = (k, ctl, h) => `<div class="aj"><div><label for="aj_${k}">${t("aj." + k)}</label><small id="ajh_${k}">${h || t("aj." + k + "_h")}</small></div>${ctl}</div>`;
+    const at = k => `id="aj_${k}" name="${k}" aria-describedby="ajh_${k}"`;
+    const liga = k => linha(k, `<input type="checkbox" role="switch" class="swi" ${at(k)}${v[k] ? " checked" : ""}>`);
+    const lista = (k, L, h) => linha(k, `<select class="inp" ${at(k)}>${L.some(x => x[0] === v[k]) ? "" : `<option selected value="${esc(v[k])}">${esc(v[k])}</option>`}${L.map(([x, n]) => `<option value="${x}"${x === v[k] ? " selected" : ""}>${esc(n)}</option>`).join("")}</select>`, h);
+    const num = (k, val, min, max, step, un, h) => linha(k, `<span class="un"><input class="inp" type="number" required ${at(k)} value="${val}" min="${min}" max="${max}" step="${step}"><span>${un}</span></span>`, h);
+    const aviso = x => `<div class="warn">${t(x)}</div>`;
+    const th = [2, 4, 6, 8, 12, 16, 24, 32, 64].filter(n => n < AJ.cpu);
+    const sec = k => `class="card${pq().get("s") === k ? " alvo" : ""}" id="aj-${k}" tabindex="-1"`;  // from the link: the mark stays after a poll redraw
+    return `<form data-ajf onsubmit="return false" class="ajs"><div>
+      <section ${sec("rules")} aria-labelledby="ajt_r"><h2 id="ajt_r">${t("aj.rules")}</h2>
+        ${liga("gpu_um")}${v.gpu_um ? "" : aviso("aj.gpu_um_w")}
+        ${lista("sift_gpu", [[false, "CPU"], [true, "GPU"]])}${v.sift_gpu ? aviso("aj.sift_gpu_w") : ""}
+        <div class="aj"><div><b>${t("aj.poses")}</b><small>${t("aj.poses_h")}</small></div><span class="sub">${t("rule.always")}</span></div></section>
+      <section ${sec("viewport")} aria-labelledby="ajt_v"><h2 id="ajt_v">${t("aj.viewport")}</h2>
+        ${lista("vw_controle", Object.entries(Camera3D.SCHEMES.schemes).map(([k, s]) => [k, s.label.split(" (")[0]]))}
+        ${num("vw_fov", v.vw_fov, 20, 100, 1, "°")}
+        ${lista("vw_res", [100, 75, 50].map(n => [n, n + " %"]))}
+        ${lista("vw_fundo", ["black", "gray", "white"].map(c => [c, t("aj.bg_" + c)]))}</section></div>
+      <section ${sec("memory")} aria-labelledby="ajt_m"><h2 id="ajt_m">${t("aj.hardware")}</h2>
+        <div class="aj"><div><b>${t("aj.card")}</b><small>${gpu ? t("aj.card_h", {used: G(gpu.mem_mb), total: G(gpu.mem_total_mb)}) : t(A ? "aj.nocard" : "loading")}</small></div><span class="sub">${gpu ? esc(gpu.nome.replace(/^NVIDIA (GeForce )?/, "")) : "—"}</span></div>
+        ${lista("threads", [[0, t("aj.allthreads", {n: AJ.cpu})], ...th.map(n => [n, String(n)])])}
+        ${num("vram_mb", (v.vram_mb / 1024).toFixed(1), 0, gpu ? (gpu.mem_total_mb / 1024).toFixed(1) : 192, .1, "GB")}
+        ${liga("vram_espera")}${v.vram_espera && gpu && v.vram_mb > gpu.mem_total_mb ? aviso("aj.vram_never") : ""}
+        ${lista("max_px", [1200, 1600, 2400, 3200, 4096].map(n => [n, n + " px"]))}
+        ${liga("cache_ram")}</section></form>`;
+  }
   function ajustes() {
     const d = new Date(2026, 11, 14, 1, 12) / 1000;
-    return `<div class="hd"><div><h1>${t("nav.settings")}</h1></div></div>
+    return `<div class="hd"><div><h1>${t("nav.settings")}</h1></div><div class="r ajr"><span role="status" class="${AJm?.ok === false ? "err" : "sub"}">${esc(AJm?.txt || "")}</span>
+      ${AJantes ? `<button class="b g" data-ajundo id="ajundo">${t("aj.undo")}</button>` : ""}<button class="b" data-ajreset${AJ?.mudados && Object.keys(AJ.mudados).length ? "" : " disabled"}>${t("aj.restore")}</button></div></div>
+      ${painelAj()}
       <div class="ajg"><div class="card"><span class="lbl">${t("s.ui")}</span>
         ${Object.entries(LANGS).map(([c, n]) => `<button class="lg2 ${c === lang ? "on" : ""}" data-lang="${c}"><span class="rd ${c === lang ? "on" : ""}"></span><span class="nm"><b>${n}</b><small>${c}${c === "en" ? " · " + t("s.builtin") : ""}</small></span></button>`).join("")}
         <div class="nota">${t("s.addpack")}</div></div>
@@ -971,8 +1009,18 @@
       try { C = await P.get("/api/controle"); render(); } catch (e) {}
     tc = setTimeout(pollFila, 8000);
   }
+  async function carregaAj() {
+    try { AJ = await P.get("/api/ajustes"); if (!AJ.valores) throw 0; } catch (e) { AJ = {erro: true}; }
+    render(true);
+  }
   async function abreRota() {
+    AJm = AJantes = null;
     tudo();
+    if (rota() === "settings") {
+      await carregaAj();
+      const s = /^(rules|memory|viewport)$/.test(pq().get("s")) && $("aj-" + pq().get("s"));  // link from another page: go to the section once, mark it
+      if (s) { s.scrollIntoView({block: "start"}); s.focus({preventScroll: true}); }
+    }
     if (rota() === "knowledge" && !PL) { try { PL = await P.get("/api/plano"); } catch (e) { PL = {estados: [], docs: []}; } render(); }
     if (rota() === "knowledge") carregaSaber();
     if (rota() === "agents") { try { [AG, MD] = await Promise.all([P.get("/api/agentes"), P.get("/api/modelo")]); } catch (e) {} render(); }
@@ -1128,6 +1176,9 @@
     if (el.closest("[data-mchave]")) return salvaModelo(el.closest("form"), {apagar_chave: true});
     const cp = el.closest("[data-copia]");
     if (cp) { await navigator.clipboard.writeText($(cp.dataset.copia).textContent).catch(() => {}); cp.textContent = t("a.copied"); return; }
+    if (el.closest("[data-ajload]")) return carregaAj();
+    if (el.closest("[data-ajreset]")) { const a = AJ.mudados; return salvaAj(Object.fromEntries(Object.keys(a).map(k => [k, null])), "ajundo", a); }
+    if (el.closest("[data-ajundo]")) return salvaAj(AJantes);
     const pz = el.closest("[data-pausa]");
     if (pz) { try { await P.api(`/api/fila/pausa?on=${pz.dataset.pausa}`); } catch (x) { alert(x.message); } pollAgora(); return pollFila(); }
     const mt = el.closest("[data-mt]"); if (mt) { e.preventDefault(); MT.aba = mt.dataset.mt; localStorage.setItem("sc_mt", MT.aba); return render(true); }
@@ -1158,6 +1209,8 @@
     const mvb = el.closest("[data-mover]");
     if (mvb) { const L = [...document.querySelectorAll(".jq[data-jid]")].map(r => r.dataset.jid), k = L.indexOf(mvb.dataset.mover), d = +mvb.dataset.d;
       [L[k], L[k + d]] = [L[k + d], L[k]]; return ordena(L); }
+    const en = el.closest("[data-encerra]");
+    if (en) { if (!confirm(t("q.confirmstop", {name: en.dataset.nome, pid: en.dataset.encerra}))) return; try { await P.api("/api/proc/encerrar?pid=" + en.dataset.encerra, ""); } catch (x) { alert(x.message); } await pollAgora(); return pollFila(); }
     const cn = el.closest("[data-cancel]");
     if (cn) { if (!confirm(t("q.confirmcancel"))) return; try { await P.cancelar(cn.dataset.cancel); } catch (x) { alert(x.message); } return rota() === "methods" ? carregaMet() : pollFila(); }
     if (el.closest("[data-scancel]")) {
@@ -1230,6 +1283,11 @@
   document.addEventListener("dragover", e => { const r = arr && e.target.closest?.(".jq[data-jid]"); if (!r || r === arr) return;
     e.preventDefault(); const b = r.getBoundingClientRect(); r.parentNode.insertBefore(arr, e.clientY > b.top + b.height / 2 ? r.nextSibling : r); });
   document.addEventListener("dragend", () => { if (!arr) return; arr.classList.remove("arr"); arr = null; ordena([...document.querySelectorAll(".jq[data-jid]")].map(r => r.dataset.jid)); });
+  document.addEventListener("change", e => {
+    const el = e.target; if (!el.form || !("ajf" in el.form.dataset) || !el.name || !el.reportValidity()) return;
+    const k = el.name, tipo = typeof AJ.fabrica[k];
+    salvaAj({[k]: el.type === "checkbox" ? el.checked : k === "vram_mb" ? Math.round(el.value * 1024) : tipo === "boolean" ? el.value === "true" : tipo === "number" ? Math.round(el.value) : el.value}, el.id);
+  });
   document.addEventListener("change", async e => {
     const s = e.target.closest("[data-pst]"); if (!s) return;
     try { await P.api("/api/papers", JSON.stringify({id: s.dataset.pst, status: s.value})); } catch (x) { alert(x.message); } carregaSaber();

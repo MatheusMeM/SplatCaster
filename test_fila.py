@@ -180,6 +180,76 @@ try:
     D.fila_pausar(False)
     assert not D.pausa_arq().exists()
 
+    # encerrar pela tela: só o que a lista de processos mostra, e a árvore inteira
+    agora, encerra, mortos = D.plano.agora, R.SO.encerra, []
+    D.plano.agora, R.SO.encerra = (lambda: dict(procs=[dict(pid=4242, nome="LichtFeld-Studio.exe")], gpu=None)), mortos.append
+    assert "não está mais" in erro(D.encerrar_proc, 4) and not mortos  # PID fora da lista (o Explorer, por exemplo) não morre
+    assert D.encerrar_proc(4242) == dict(ok=True) and mortos == [4242]
+    D.plano.agora, R.SO.encerra = agora, encerra
+
+    # ajustes da tela Settings
+    F = R.AJUSTES
+    assert not R.ajustes_arq().exists() and R.ajustes() == F and F["gpu_um"] and not F["sift_gpu"]  # sem arquivo = fábrica
+    for ruim in ({"threads": True}, {"threads": -1}, {"gpu_um": 1}, {"x": 1}, {"vw_fundo": "url(x)"}, {"vw_controle": "<b>"}, {"max_px": 99999}):
+        assert "ajuste inválido" in erro(D.ajustes_gravar, ruim, tipo=ValueError)
+    assert "objeto" in erro(D.ajustes_gravar, [], tipo=ValueError)
+    R.ajustes_arq().write_text("{quebrado", encoding="utf8")
+    assert R.ajustes() == F
+    assert D.ajustes_gravar({"threads": 4, "vw_fov": 55})["mudados"] == {"threads": 4}  # igual à fábrica não fica no arquivo
+    assert D.ajustes_gravar({"threads": None})["mudados"] == {}
+
+    def passo(*js, **aj):  # fila nova com estes jobs (id, cena, etapa) e ajustes; True = roda, texto = por que espera
+        PROCS.clear()
+        D.ajustes_gravar(dict.fromkeys(F) | aj)
+        D.fila_gravar([dict(id=i, g="tst", n=n, etapa=e, status="na_fila", criado=k) for k, (i, n, e) in enumerate(js)])
+        D.fila_passo()
+        return {j["id"]: j["status"] == "rodando" or j["espera"] for j in D.fila_ler() if j["status"] in ("rodando", "na_fila")}
+    R.save_state(SC, sfm_status="ok", train_status=None)
+    R.save_state(SC2, sfm_status="ok", train_status=None)
+    ocup = "GPU ocupada por outro trabalho da fila"
+    T, C = ("T", "cena_t", "lichtfeld"), ("C", "cena_u", "colmap")
+    assert passo(T, C) == {"T": True, "C": True}  # SIFT na CPU: COLMAP e treino juntos, como sempre
+    assert sorted(passo(T, C, sift_gpu=True).values(), key=str) == [ocup, True]  # SIFT na GPU: um dos dois espera
+    assert passo(C, sift_gpu=True) == {"C": True}
+    padrao, R.padrao = R.padrao, lambda: dict(colmap=dict(extractor={"FeatureExtraction.use_gpu": 1}))  # a receita liga a GPU por conta própria
+    assert sorted(passo(T, C).values(), key=str) == [ocup, True]
+    R.padrao = padrao
+    D.ajustes_gravar({"sift_gpu": None})  # voltou para a CPU com o SIFT ainda na GPU: o treino espera esse COLMAP
+    D.fila_gravar(D.fila_ler() + [dict(id="T", g="tst", n="cena_t", etapa="lichtfeld", status="na_fila", criado=9)])
+    D.fila_passo()
+    assert next(j for j in D.fila_ler() if j["id"] == "T")["espera"] == ocup
+    # teste de receita que já chegou no treino: o treino da fila espera por ele com a regra ligada, e roda junto com ela desligada
+    D.ajustes_gravar(dict.fromkeys(F))
+    PROCS.clear()
+    X = dict(id="X", g="tst", n="cena_u", etapa="teste", preset="p_lfs", status="rodando", pid=77, inicio=time.time(), criado=0)
+    (D.R.sdir(D.rodada_de(X)) / "train.log").parent.mkdir(parents=True, exist_ok=True)
+    (D.R.sdir(D.rodada_de(X)) / "train.log").touch()
+    PROCS.append(dict(pid=77, ppid=0, nome="python.exe", cmd="python.exe splat_runner.py teste --grupo tst cena_u"))
+    for regra, esperado in ((True, "a GPU está com o teste"), (False, None)):
+        D.ajustes_gravar({"gpu_um": regra})
+        D.fila_gravar([X, dict(id="T", g="tst", n="cena_t", etapa="lichtfeld", status="na_fila", criado=1)])
+        D.fila_passo()
+        t = next(j for j in D.fila_ler() if j["id"] == "T")
+        assert (esperado in t["espera"]) if esperado else t["status"] == "rodando", t
+    # o runner do teste também não espera o treino da fila com a regra desligada (com ela ligada ficaria aqui, de 10 em 10 s)
+    R.espera_gpu(D.R.sdir(D.rodada_de(X)))
+    (D.R.sdir(D.rodada_de(X)) / "train.log").unlink()
+    R.gpu_lock().mkdir()  # trava de outro treino: vale com a regra ligada, não com ela desligada
+    assert "travada" in passo(T)["T"]
+    assert passo(T, gpu_um=False) == {"T": True}
+    R.gpu_lock().rmdir()
+    agora = D.plano.agora
+    D.plano.agora = lambda: dict(gpu=dict(mem_mb=5000, mem_total_mb=8188))
+    assert passo(T, vram_mb=6000) == {"T": True}  # de fábrica só avisa
+    assert passo(T, vram_mb=6000, vram_espera=True) == {"T": "esperando VRAM livre"}
+    assert passo(T, vram_mb=3000, vram_espera=True) == {"T": True}
+    assert passo(C, vram_mb=6000, vram_espera=True) == {"C": True}  # COLMAP na CPU não usa VRAM
+    D.plano.agora = agora
+    D.ajustes_gravar(dict.fromkeys(F))
+    assert R.ajustes() == F
+    D.fila_gravar([])
+    PROCS.clear()
+
     # aviso de VRAM: função pura, números inventados
     G = dict(mem_mb=5200, mem_total_mb=8188)
     apps = [dict(pid=1, nome="dwm", mb=1800), dict(pid=2, nome="blender", mb=1900), dict(pid=3, nome="chrome", mb=120), dict(pid=4, nome="python", mb=2000)]
